@@ -1,0 +1,126 @@
+{
+    "build":  "time",
+    "display_version":  "1.4",
+    "license_statement":  [
+                              "HUD of Time (HSML edition) - Hyrule HUD Suite by PixelSage. Copyright (c) 2026 PixelSage.",
+                              "",
+                              "Licensed under Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0):",
+                              "    https://creativecommons.org/licenses/by-nc-nd/4.0/",
+                              "Third-party components below keep their own licenses. HSML is installed separately and is not part of this package."
+                          ],
+    "third_party":  [
+                        {
+                            "name":  "Zstandard decompressor 1.5.7 (Meta Platforms)",
+                            "license":  "BSD-3-Clause",
+                            "notice_file":  "rt:third_party/zstd/LICENSE",
+                            "notice":  "Compiled into the DLL, unmodified. zstd is dual-licensed BSD or GPLv2 and is used here under BSD-3-Clause; its license follows."
+                        },
+                        {
+                            "name":  "hsml.h, the HSML API header (Clausioporosis)",
+                            "license":  "MIT",
+                            "notice_file":  "rt:third_party/hsml/LICENSE",
+                            "notice":  "Used unmodified (from HSML 1.2.0\u0027s source) to build the DLL. HSML is a separate program by Clausioporosis (https://gamebanana.com/mods/741559): it is not part of this package and this package is not part of HSML. Install HSML from its own release; the Hyrule HUD Suite Manager can do that for you. HSML\u0027s license follows."
+                        }
+                    ],
+    "package":  {
+                    "schema":  "hhs-package/1",
+                    "id":  "pixelsage.hud-of-time",
+                    "name":  "HUD of Time",
+                    "version":  "1.4.0",
+                    "authors":  [
+                                    "PixelSage"
+                                ],
+                    "description":  "Adds a clock with the game\u0027s time to the HUD, with a sun or a moon for day and night, stacked above the Always-On Rupee Counter. 12 Hour or 24 Hour. HSML edition: no game rebuild.",
+                    "license":  {
+                                    "spdx":  "CC-BY-NC-ND-4.0",
+                                    "files":  [
+                                                  "NOTICES.txt"
+                                              ]
+                                },
+                    "notices":  [
+                                    "NOTICES.txt"
+                                ],
+                    "credits":  [
+                                    {
+                                        "name":  "PixelSage",
+                                        "role":  "HUD of Time"
+                                    },
+                                    {
+                                        "name":  "Clausioporosis",
+                                        "role":  "HSML, the code mod loader this edition runs on (MIT; installed separately, not part of this package)"
+                                    }
+                                ],
+                    "provides":  [
+                                     "hhs.time-clock"
+                                 ],
+                    "native_equivalents":  [
+                                               {
+                                                   "backend":  "hhs-native",
+                                                   "family":  "time",
+                                                   "exe_symbol":  "hhs_time_ui"
+                                               }
+                                           ],
+                    "dependencies":  [
+
+                                     ],
+                    "conflicts":  [
+
+                                  ],
+                    "runtime":  {
+                                    "loader":  "hsml",
+                                    "hsml_api":  1,
+                                    "hsml_min":  "1.3.0",
+                                    "folder":  "HUD of Time",
+                                    "platforms":  [
+                                                      "longshot",
+                                                      "hookshot"
+                                                  ],
+                                    "variants":  [
+                                                     {
+                                                         "id":  "12h",
+                                                         "label":  "12 Hour",
+                                                         "verified":  [
+                                                                          {
+                                                                              "platform":  "hookshot",
+                                                                              "version":  "v3.0.2",
+                                                                              "level":  "gameplay",
+                                                                              "date":  "2026-11-21",
+                                                                              "note":  "Clock, sun icon and day plate shown on a stock exe with HSML 1.3.0 (user play test)."
+                                                                          }
+                                                                      ]
+                                                     },
+                                                     {
+                                                         "id":  "24h",
+                                                         "label":  "24 Hour",
+                                                         "verified":  [
+                                                                          {
+                                                                              "platform":  "hookshot",
+                                                                              "version":  "v3.0.2",
+                                                                              "level":  "gameplay",
+                                                                              "date":  "2026-11-21",
+                                                                              "note":  "User play test on a stock exe with HSML 1.3.0, all six Hyrule HUD Suite HSML mods installed together."
+                                                                          },
+                                                                          {
+                                                                              "platform":  "longshot",
+                                                                              "version":  "v3.0.0",
+                                                                              "level":  "gameplay",
+                                                                              "date":  "2026-11-22",
+                                                                              "note":  "User play test on a stock exe (migrated from native with the Manager) with HSML 1.3.0, all six Hyrule HUD Suite HSML mods installed together; same DLL as on Hookshot."
+                                                                          }
+                                                                      ]
+                                                     }
+                                                 ],
+                                    "platforms_untested":  [
+                                                               "triforce"
+                                                           ]
+                                },
+                    "compatibility":  {
+                                          "verified":  [
+
+                                                       ],
+                                          "notes":  "Hooks and the clock plate data checked offline against Hookshot 3.0.2 and Longshot 3.0.0 executables and game files. Triforce: offered untested (the suite has not played it there; community testing welcome). Every hook is still checked first."
+                                      },
+                    "icon":  "clock",
+                    "category":  "HUD"
+                }
+}

@@ -1,0 +1,10 @@
+{
+  "mod": "HUD of Time",
+  "about": "Lichii registry mods.time: UI manager update 0x340A498 (bl 0x444E60, the native call first, then the clock) and the layout builder call 0x43A3E8 (bl 0x43A6F0, given a cloned PlayerStatus_00 descriptor). The clock plate's records are made at build time from the player's own PaNumDisplay_00.buil (nx2/hhs_gen_time.py).",
+  "generate": ["hhs_gen_time"],
+  "gen_version": 1,
+  "sites": [
+    {"id": "ui-update", "kind": "call", "at": "0x340A498", "target": "0x444E60", "host": "hhs_time_ui"},
+    {"id": "layout", "kind": "call", "at": "0x43A3E8", "target": "0x43A6F0", "host": "hhs_time_layout"}
+  ]
+}

@@ -1,0 +1,17 @@
+# Installing HUD of Time (no installer needed)
+
+Download from GameBanana (see `RELEASES.md`). Install **one** variant per mod.
+
+## Lichii
+1. Close the game. 2. In Lichii right-click *The Legend of Zelda: Ocarina of Time* → **Properties → Add-Ons → Import Mod from ZIP**.
+3. Choose the downloaded ZIP (it contains `0400486024DEC000/<mod folder>/exefs/...`). 4. Make sure it is ticked; untick older
+versions and mods that use the same `subsdk` slot. 5. Start the game.
+
+**Uninstall:** Properties → Add-Ons → untick or remove the add-on.
+
+## Longshot (HSML)
+1. Close Longshot. 2. Install the official HSML loader once — https://gamebanana.com/mods/741559 — by extracting it into the
+folder that holds `bin\` and `longshot.exe`. 3. Extract this mod's ZIP and copy its `HUD of Time` folder into `<Longshot>\mods\`
+(→ `mods\HUD of Time\hsml\*.dll`). 4. Start the game; `hsml.log` lists the mod as loaded.
+
+**Uninstall:** delete `mods\HUD of Time\` (or rename it to start with `_`). Do **not** remove HSML to uninstall one mod.

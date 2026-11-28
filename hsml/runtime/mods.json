@@ -1,0 +1,39 @@
+{
+    "about": "Runtime (HSML) builds of the Hyrule HUD Suite mods: the native gameplay sources unchanged, plus runtime/hhs_rt.c and a site table generated from the same nx2/hhs_sites/*.json. Paths starting with src: are under native/src, rt: under native/runtime. [PixelSage staging: trimmed to the mods in this repository]",
+    "mods": [
+        {
+            "id": "time",
+            "name": "HUD of Time",
+            "version": "1.4",
+            "dll": "HudOfTime.dll",
+            "sources": [
+                "src:core/longshot/host/hhs_core.c",
+                "src:core/longshot/host/hhs_notify.c",
+                "src:mods/time/longshot/host/hhs_time.c",
+                "rt:mods/time/time_rt.c"
+            ],
+            "include": [
+                "rt:mods/time",
+                "src:mods/time/longshot/host",
+                "src:core/longshot/host"
+            ],
+            "sites": [
+                "src:mods/time/longshot/nx2/hhs_sites/time.json"
+            ],
+            "prepare": "hhs_time_rt_prepare",
+            "zstd": true,
+            "variants": [
+                {
+                    "id": "12h",
+                    "label": "12 Hour",
+                    "include": "src:mods/time/variants/12h/longshot/host"
+                },
+                {
+                    "id": "24h",
+                    "label": "24 Hour",
+                    "include": "src:mods/time/variants/24h/longshot/host"
+                }
+            ]
+        }
+    ]
+}

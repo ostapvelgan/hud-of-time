@@ -1,0 +1,693 @@
+{
+  "schema": 1,
+  "about": "Single source of truth for every address the Hyrule HUD Suite owns in the game's main executable. build.py generates code from it; validate.py enforces it. Addresses are module offsets (IPS32 file offset = address + 0x100). Ranges are [start, end).",
+
+  "game": {
+    "title_id": "0400486024DEC000",
+    "update": 131072,
+    "build_id": "E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348",
+    "main_nso_sha256": "7db9ddfda088c22d219ef13496decd7077c68cd67d4b37f53f4ac46a082768f2",
+    "text_sha256": "f71eb7b75b11dcc8d955f3f6e987a098573288d9ce41aa22a96272541e858c5f",
+    "mod0_offset": "0x3C4705C",
+    "segments": {
+      "text":   {"start": "0x0",       "end": "0x3C461D0", "perm": "r-x"},
+      "rodata": {"start": "0x3C47000", "end": "0x484C080", "perm": "r--"},
+      "data":   {"start": "0x484D000", "end": "0x4D46B80", "perm": "rw-"},
+      "bss":    {"start": "0x4D46B80", "end": "0x4EA0000", "perm": "rw-"}
+    },
+    "executable_padding": {
+      "start": "0x3C461D0", "end": "0x3C47000",
+      "evidence": "NSO .text segment is 0x3C461D0 bytes; the loader maps the segment page-aligned r-x and zero-fills the remainder up to .rodata at 0x3C47000. No file bytes exist there, so the game has no code or data in it. Lichii's own built-in patches rely on the same fact and check it at load (patch_manager.cpp: 'code cave is not executable padding')."
+    },
+    "bss_tail": {
+      "start": "0x4E9A4C8", "end": "0x4EA0000",
+      "evidence": "ADRP scan of the whole .text (tests/fixtures/evidence/bss_refs.py): the highest address referenced is 0x4E9A4C0 (8 bytes); no .data/.rodata pointer targets the tail. Module sizes on this platform are 64 KiB multiples (main 0x4EA0000, subsdk0 0xE0000, rtld 0x20000), which accounts for the 0x5B38-byte tail. Lichii's built-ins keep their state in the same tail and verify it is inside BSS. Limit: a static scan cannot see register-computed accesses; in-game use of 0x4E9FF00-0x4E9FF58 by our v0.5-v0.8 builds and of 0x4E9FE00 by Lichii is the supporting runtime evidence."
+    }
+  },
+
+  "suite": {
+    "bridge_block": {
+      "start": "0x3C46620", "end": "0x3C46800",
+      "why": "Clear of Lichii built-ins through development head 3cdc503 (0x3C46200-0x3C46394 and 0x3C46800-0x3C46A68) and of every upstream Ultrawide release (<=1.0.1: 0x3C46400-0x3C46610, 1.1.x: 0x3C46800-0x3C46A1C, 1.2.0: 0x3C46C00-0x3C46E1C). The 24 bytes below the original 0x3C46700 boundary are allocated to Armory's construction-time message lookup; the 28 bytes below those (from 0x3C466CC, 2026-11-15) to the read-only Equipment Change Probe, the 24 bytes below those (from 0x3C466B4) to the Armory Drawer's list filter, and the 72 bytes below those (from 0x3C4666C) to the Armory Drawer v0.7 array swap. The 48 bytes below those (from 0x3C4663C) are for the v0.8 assignment and icon bridges. The 28 bytes starting at 0x3C46620 are for the v0.9 cursor update bridge."
+    },
+    "additional_bridge_blocks": [
+      {"start": "0x3C46A70", "end": "0x3C46AE8", "why": "Between the registered Lichii padding ending 0x3C46A68 and the Ultrawide 1.2.0 cave beginning 0x3C46C00. Allocated to Armory slide-list placement, sort, and blank-cell bridges."}
+    ],
+    "slot_block": {
+      "start": "0x4E9B000", "end": "0x4E9B100",
+      "why": "First whole page of the BSS tail, 0x4E00 below Lichii's state block (0x4E9FE00, 0x10 bytes on build 177, 0x1C0 bytes at head 3cdc503 = up to 0x4E9FFC0, which overruns the 0x4E9FF00-0x4E9FF58 state of our v0.5-v0.8/v1.0-v1.2.1 builds)."
+    }
+  },
+
+  "mods": {
+    "time": {
+      "name": "HUD of Time",
+      "subsdk": "subsdk9",
+      "module_name": "HyruleTimekeeper",
+      "hooks": [
+        {"id": "ui_update", "address": "0x340A498", "original": "72ea4097", "original_asm": "bl 0x444e60",
+         "patched": "bl", "bridge": "time_ui", "note": "UI manager update; native call runs first inside the bridge"},
+        {"id": "layout", "address": "0x43A3E8", "original": "c2000094", "original_asm": "bl 0x43a6f0",
+         "patched": "bl", "bridge": "time_layout", "note": "layout builder call; module substitutes a cloned PlayerStatus_00 descriptor"}
+      ],
+      "bridges": {
+        "time_ui":     {"start": "0x3C46700", "end": "0x3C46728", "slot": "time_ui", "kind": "call_then_slot", "native": "0x444E60"},
+        "time_layout": {"start": "0x3C46728", "end": "0x3C46740", "slot": "time_layout", "kind": "slot_or_tail", "native": "0x43A6F0"}
+      },
+      "slots": {
+        "time_ui":     {"address": "0x4E9B000", "size": 8, "type": "code pointer", "writer": "time module init"},
+        "time_layout": {"address": "0x4E9B008", "size": 8, "type": "code pointer", "writer": "time module init"}
+      },
+      "reads": ["rupee_sched", "edge_shift"]
+    },
+    "rupee": {
+      "name": "Always-On Rupee Counter",
+      "subsdk": "subsdk7",
+      "module_name": "HyruleRupeeCounter",
+      "hooks": [
+        {"id": "scheduler", "address": "0x340A4C0", "original": "c037fe97", "original_asm": "bl 0x33983c0",
+         "patched": "bl", "bridge": "rupee_sched", "note": "NumDisplay scheduler call in the UI manager update"},
+        {"id": "settled_close", "address": "0x33C3B80", "original": "e00313aa", "original_asm": "mov x0, x19",
+         "patched": "b", "bridge": "rupee_close", "note": "native settled close of a part; deferred only for our own Rupee part"}
+      ],
+      "bridges": {
+        "rupee_sched": {"start": "0x3C46740", "end": "0x3C46758", "slot": "rupee_sched", "kind": "slot_or_tail", "native": "0x33983C0"},
+        "rupee_close": {"start": "0x3C46758", "end": "0x3C46774", "slot": "rupee_close", "kind": "slot_or_replay", "replay": "mov x0, x19", "resume": "0x33C3B84"}
+      },
+      "slots": {
+        "rupee_sched": {"address": "0x4E9B010", "size": 8, "type": "code pointer", "writer": "rupee module init",
+                        "handshake": "non-zero = an Always-On Rupee Counter module (either variant) is running; read by HUD of Time for stacking"},
+        "rupee_close": {"address": "0x4E9B018", "size": 8, "type": "code pointer", "writer": "rupee module init"}
+      },
+      "reads": ["edge_shift"]
+    },
+    "sword-probe": {
+      "name": "Equipped Sword HUD development probe",
+      "subsdk": "subsdk4",
+      "module_name": "HyruleSwordHudProbe",
+      "hooks": [
+        {"id": "ui_update", "address": "0x340A4AC", "original": "dd6b4397", "original_asm": "bl 0x4e5420",
+         "patched": "bl", "bridge": "sword_probe", "note": "Calls the original UI resource update and samples the equipped sword when the gameplay HUD is open"}
+      ],
+      "bridges": {
+        "sword_probe": {"start": "0x3C46798", "end": "0x3C467B0", "slot": "sword_probe", "kind": "slot_or_tail", "native": "0x4E5420"}
+      },
+      "slots": {
+        "sword_probe": {"address": "0x4E9B028", "size": 8, "type": "code pointer", "writer": "Sword probe DT_INIT"}
+      }
+    },
+    "shield-probe": {
+      "name": "Equipped Shield HUD development probe",
+      "subsdk": "subsdk5",
+      "module_name": "HyruleShieldHudProbe",
+      "hooks": [
+        {"id": "ui_update", "address": "0x340A8AC", "original": "c98b5e97", "original_asm": "bl 0xbad7d0",
+         "patched": "bl", "bridge": "shield_probe", "note": "Calls the original UI update and samples the equipped shield when the gameplay HUD is open"}
+      ],
+      "bridges": {
+        "shield_probe": {"start": "0x3C467B0", "end": "0x3C467C8", "slot": "shield_probe", "kind": "slot_or_tail", "native": "0xBAD7D0"}
+      },
+      "slots": {
+        "shield_probe": {"address": "0x4E9B030", "size": 8, "type": "code pointer", "writer": "Shield probe DT_INIT"}
+      }
+    },
+    "sword": {
+      "name": "Equipped Sword HUD",
+      "subsdk": "subsdk4",
+      "module_name": "HyruleSwordHud",
+      "shares": "sword-probe",
+      "hooks": [
+        {"id": "ui_update", "address": "0x340A4AC", "original": "dd6b4397", "original_asm": "bl 0x4e5420",
+         "patched": "bl", "bridge": "sword_probe", "note": "Same site, bridge and slot as the Sword probe (same subsdk4 owner; the two are never enabled together). Calls the original UI resource update, then builds/updates the Sword frame"},
+        {"id": "heap", "address": "0x33F6638", "original": "3a035997", "original_asm": "bl 0xa37320",
+         "patched": "bl", "bridge": "sword_heap", "note": "Inside the PlayerStatus screen init (0x33F5D20, vtable 0x4BEB710); x19 = screen, x20 = the heap that init gives its own icon textures. The module records both, then tail-calls the native"}
+      ],
+      "bridges": {
+        "sword_probe": {"start": "0x3C46798", "end": "0x3C467B0", "slot": "sword_probe", "kind": "slot_or_tail", "native": "0x4E5420"},
+        "sword_heap":  {"start": "0x3C467C8", "end": "0x3C467E0", "slot": "sword_heap", "kind": "slot_or_tail", "native": "0xA37320"}
+      },
+      "slots": {
+        "sword_probe": {"address": "0x4E9B028", "size": 8, "type": "code pointer", "writer": "Sword DT_INIT (probe or visual build)"},
+        "sword_heap":  {"address": "0x4E9B038", "size": 8, "type": "code pointer", "writer": "Sword visual DT_INIT",
+                        "handshake": "non-zero = the visual Sword add-on is running (informational; the Shield add-on positions itself from the live Item pane instead)"}
+      }
+    },
+    "sword-glyph": {
+      "name": "Hyrule Armory Glyph Test",
+      "subsdk": "subsdk4",
+      "module_name": "HyruleArmoryV11",
+      "shares": "sword-probe",
+      "hooks": [
+        {"id": "ui_update", "address": "0x340A4AC", "original": "dd6b4397", "original_asm": "bl 0x4e5420",
+         "patched": "bl", "bridge": "sword_probe", "note": "Same UI update as the layout checkpoint."},
+        {"id": "heap", "address": "0x33F6638", "original": "3a035997", "original_asm": "bl 0xa37320",
+         "patched": "bl", "bridge": "sword_heap", "note": "Same guarded PlayerStatus initialization as the layout checkpoint."},
+        {"id": "construct_text", "address": "0x3780D58", "original": "3ea94b97", "original_asm": "bl 0xa6b250",
+         "patched": "bl", "bridge": "armory_text", "note": "LayoutMsg resolver only. x8 is the descriptor output, x20 the constructing layout object, x22 the pane. Override only the active Armory clone's T_Assign_00 during its synchronous build."}
+      ],
+      "bridges": {
+        "sword_probe": {"start": "0x3C46798", "end": "0x3C467B0", "slot": "sword_probe", "kind": "slot_or_tail", "native": "0x4E5420"},
+        "sword_heap": {"start": "0x3C467C8", "end": "0x3C467E0", "slot": "sword_heap", "kind": "slot_or_tail", "native": "0xA37320"},
+        "armory_text": {"start": "0x3C466E8", "end": "0x3C46700", "slot": "armory_text", "kind": "slot_or_tail", "native": "0xA6B250"}
+      },
+      "slots": {
+        "sword_probe": {"address": "0x4E9B028", "size": 8, "type": "code pointer", "writer": "Sword probe or visual DT_INIT"},
+        "sword_heap": {"address": "0x4E9B038", "size": 8, "type": "code pointer", "writer": "Sword visual DT_INIT"},
+        "armory_text": {"address": "0x4E9B050", "size": 8, "type": "code pointer", "writer": "Withdrawn Armory glyph DT_INIT. Also used by the experimental Rupee v1.1f pause-icon probe. Retained here to reproduce the withdrawn ZIP."}
+      }
+    },
+    "shield": {
+      "name": "Equipped Shield HUD",
+      "subsdk": "subsdk5",
+      "module_name": "HyruleShieldHud",
+      "shares": "shield-probe",
+      "hooks": [
+        {"id": "ui_update", "address": "0x340A8AC", "original": "c98b5e97", "original_asm": "bl 0xbad7d0",
+         "patched": "bl", "bridge": "shield_probe", "note": "Same site, bridge and slot as the Shield probe (same subsdk5 owner). Calls the original UI update, then builds/updates the Shield frame"},
+        {"id": "heap", "address": "0x33F66B0", "original": "9cf45997", "original_asm": "bl 0xa73920",
+         "patched": "bl", "bridge": "shield_heap", "note": "Inside the PlayerStatus screen init (0x33F5D20); x19 = screen, x20 = heap (unchanged for the whole function). Recorded, then the native runs"}
+      ],
+      "bridges": {
+        "shield_probe": {"start": "0x3C467B0", "end": "0x3C467C8", "slot": "shield_probe", "kind": "slot_or_tail", "native": "0xBAD7D0"},
+        "shield_heap":  {"start": "0x3C467E0", "end": "0x3C467F8", "slot": "shield_heap", "kind": "slot_or_tail", "native": "0xA73920"}
+      },
+      "slots": {
+        "shield_probe": {"address": "0x4E9B030", "size": 8, "type": "code pointer", "writer": "Shield DT_INIT (probe or visual build)"},
+        "shield_heap":  {"address": "0x4E9B048", "size": 8, "type": "code pointer", "writer": "Shield visual DT_INIT"}
+      }
+    },
+    "equip-probe": {
+      "name": "Hyrule Armory Equipment Change Probe",
+      "subsdk": "subsdk5",
+      "module_name": "HyruleEquipProbe",
+      "hooks": [
+        {"id": "equip", "address": "0xA7ACD0", "original": "7f2303d5", "original_asm": "pacibsp",
+         "patched": "b", "bridge": "equip_probe", "note": "Entry of the native equip-by-name routine (pause equipment menu 0xA70CF4, quick-select commit 0x33BA7B8 and 19 more callers). Read-only: the module logs the call, re-executes pacibsp and resumes at 0xA7ACD4"}
+      ],
+      "bridges": {
+        "equip_probe": {"start": "0x3C466CC", "end": "0x3C466E8", "slot": "equip_probe", "kind": "slot_or_replay", "replay": "hint #27", "resume": "0xA7ACD4"}
+      },
+      "slots": {
+        "equip_probe": {"address": "0x4E9B058", "size": 8, "type": "code pointer", "writer": "Equipment Change Probe DT_INIT"}
+      },
+      "reads_code": [
+        {"address": "0xA7ACD4", "original": "ff0306d1", "why": "The instruction the probe resumes at (sub sp, sp, #0x180); init refuses to publish unless it is present"}
+      ]
+    },
+    "armory-drawer": {
+      "name": "Hyrule Armory Drawer (L / L1 Armory mode)",
+      "subsdk": "subsdk5",
+      "module_name": "HyruleArmoryDrawer",
+      "shares": "equip-probe",
+      "hooks": [
+        {"id": "equip", "address": "0xA7ACD0", "original": "7f2303d5", "original_asm": "pacibsp",
+         "patched": "b", "bridge": "equip_probe", "note": "Same site, bridge and slot as the Equipment Change Probe (same subsdk5 owner): logs each native equip, then resumes the routine"},
+        {"id": "filter", "address": "0xA6E1E4", "original": "43a2ec97", "original_asm": "bl 0x596af0",
+         "patched": "bl", "bridge": "drawer_filter", "note": "Quick-select list rebuild 0xA6E0D0: per-entry inclusion filter. With L held and R not held, the module lists only the owned Swords / Shields usable at Link's age; otherwise the native filter runs unchanged"}
+      ],
+      "bridges": {
+        "equip_probe": {"start": "0x3C466CC", "end": "0x3C466E8", "slot": "equip_probe", "kind": "slot_or_replay", "replay": "hint #27", "resume": "0xA7ACD4"},
+        "drawer_filter": {"start": "0x3C466B4", "end": "0x3C466CC", "slot": "drawer_filter", "kind": "slot_or_tail", "native": "0x596AF0"}
+      },
+      "slots": {
+        "equip_probe": {"address": "0x4E9B058", "size": 8, "type": "code pointer", "writer": "Equipment Change Probe or Armory Drawer DT_INIT"},
+        "drawer_filter": {"address": "0x4E9B0F8", "size": 8, "type": "code pointer", "writer": "Armory Drawer DT_INIT (v0.3+; v0.1/v0.2 used 0x4E9B060, which Wallet Color Sync v0.3 also uses)"}
+      },
+      "reads_code": [
+        {"address": "0xA7ACD4", "original": "ff0306d1", "why": "The instruction the equip log resumes at (sub sp, sp, #0x180)"}
+      ]
+    },
+    "armory-drawer-v07": {
+      "name": "Hyrule Armory Drawer v0.7+ (L / L1 Armory mode, equipment array)",
+      "subsdk": "subsdk5",
+      "module_name": "HyruleArmoryDrawer",
+      "shares": "equip-probe",
+      "hooks": [
+        {"id": "equip", "address": "0xA7ACD0", "original": "7f2303d5", "original_asm": "pacibsp",
+         "patched": "b", "bridge": "equip_probe", "note": "Same site, bridge and slot as the Equipment Change Probe: logs each native equip, then resumes the routine"},
+        {"id": "filter", "address": "0xA6E1E4", "original": "43a2ec97", "original_asm": "bl 0x596af0",
+         "patched": "bl", "bridge": "drawer_filter", "note": "Same site, bridge and slot as Armory Drawer v0.3-v0.6: per-entry list filter; in Armory mode lists owned Swords / Shields usable at Link's age, otherwise the native filter"},
+        {"id": "container", "address": "0xA6E150", "original": "78050094", "original_asm": "bl 0xa6f730",
+         "patched": "bl", "bridge": "drawer_container", "note": "List build: the container to walk. Decides Armory mode for this build (L held, R not) and returns the equipment array (0xA6F790) in that mode, else the item array"},
+        {"id": "entry", "address": "0xA6E1B8", "original": "5a030094", "original_asm": "bl 0xa6ef20",
+         "patched": "bl", "bridge": "drawer_entry", "note": "List build: entry getter 0xA6EF20(pouch, 0, i); array 1 in Armory mode"},
+        {"id": "array1", "address": "0x33C8C90", "original": "809a5a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array2", "address": "0x33C8F88", "original": "c2995a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array3", "address": "0x33C9EB8", "original": "f6955a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array4", "address": "0x33CA16C", "original": "49955a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"}
+      ],
+      "bridges": {
+        "equip_probe": {"start": "0x3C466CC", "end": "0x3C466E8", "slot": "equip_probe", "kind": "slot_or_replay", "replay": "hint #27", "resume": "0xA7ACD4"},
+        "drawer_filter": {"start": "0x3C466B4", "end": "0x3C466CC", "slot": "drawer_filter", "kind": "slot_or_tail", "native": "0x596AF0"},
+        "drawer_array": {"start": "0x3C4669C", "end": "0x3C466B4", "slot": "drawer_array", "kind": "slot_or_tail", "native": "0xA6F690"},
+        "drawer_entry": {"start": "0x3C46684", "end": "0x3C4669C", "slot": "drawer_entry", "kind": "slot_or_tail", "native": "0xA6EF20"},
+        "drawer_container": {"start": "0x3C4666C", "end": "0x3C46684", "slot": "drawer_container", "kind": "slot_or_tail", "native": "0xA6F730"}
+      },
+      "slots": {
+        "equip_probe": {"address": "0x4E9B058", "size": 8, "type": "code pointer", "writer": "Equipment Change Probe or Armory Drawer DT_INIT"},
+        "drawer_filter": {"address": "0x4E9B0F8", "size": 8, "type": "code pointer", "writer": "Armory Drawer DT_INIT (v0.3+)"},
+        "drawer_container": {"address": "0x4E9B068", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_entry": {"address": "0x4E9B070", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_array": {"address": "0x4E9B078", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"}
+      },
+      "reads_code": [
+        {"address": "0xA7ACD4", "original": "ff0306d1", "why": "The instruction the equip log resumes at (sub sp, sp, #0x180)"}
+      ]
+    },
+    "armory-drawer-v08": {
+      "name": "Hyrule Armory Drawer v0.8 (L / L1 equipment icons and equip)",
+      "subsdk": "subsdk5",
+      "module_name": "HyruleArmoryDrawerV08",
+      "shares": "equip-probe",
+      "hooks": [
+        {"id": "equip", "address": "0xA7ACD0", "original": "7f2303d5", "original_asm": "pacibsp",
+         "patched": "b", "bridge": "equip_probe", "note": "Same site, bridge and slot as the Equipment Change Probe: logs each native equip, then resumes the routine"},
+        {"id": "filter", "address": "0xA6E1E4", "original": "43a2ec97", "original_asm": "bl 0x596af0",
+         "patched": "bl", "bridge": "drawer_filter", "note": "Same site, bridge and slot as Armory Drawer v0.3-v0.6: per-entry list filter; in Armory mode lists owned Swords / Shields usable at Link's age, otherwise the native filter"},
+        {"id": "container", "address": "0xA6E150", "original": "78050094", "original_asm": "bl 0xa6f730",
+         "patched": "bl", "bridge": "drawer_container", "note": "List build: the container to walk. Decides Armory mode for this build (L held, R not) and returns the equipment array (0xA6F790) in that mode, else the item array"},
+        {"id": "entry", "address": "0xA6E1B8", "original": "5a030094", "original_asm": "bl 0xa6ef20",
+         "patched": "bl", "bridge": "drawer_entry", "note": "List build: entry getter 0xA6EF20(pouch, 0, i); array 1 in Armory mode"},
+        {"id": "array1", "address": "0x33C8C90", "original": "809a5a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array2", "address": "0x33C8F88", "original": "c2995a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array3", "address": "0x33C9EB8", "original": "f6955a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array4", "address": "0x33CA16C", "original": "49955a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "open_assign", "address": "0x33C8ED4", "original": "4b237997", "original_asm": "bl 0x1211c00", "patched": "bl", "bridge": "drawer_assign", "note": "Block the native open-time item fallback for the active Armory screen."},
+        {"id": "close_assign", "address": "0x33C9AB4", "original": "53207997", "original_asm": "bl 0x1211c00", "patched": "bl", "bridge": "drawer_assign", "note": "On non-cancel close, route an aimed Armory selection to native equip."},
+        {"id": "slot_icon", "address": "0x33CA28C", "original": "19af5a97", "original_asm": "bl 0xa75ef0", "patched": "bl", "bridge": "drawer_icon", "note": "Use the stock slot and its native picture replacers with the equipment icon names."}
+      ],
+      "bridges": {
+        "equip_probe": {"start": "0x3C466CC", "end": "0x3C466E8", "slot": "equip_probe", "kind": "slot_or_replay", "replay": "hint #27", "resume": "0xA7ACD4"},
+        "drawer_filter": {"start": "0x3C466B4", "end": "0x3C466CC", "slot": "drawer_filter", "kind": "slot_or_tail", "native": "0x596AF0"},
+        "drawer_array": {"start": "0x3C4669C", "end": "0x3C466B4", "slot": "drawer_array", "kind": "slot_or_tail", "native": "0xA6F690"},
+        "drawer_entry": {"start": "0x3C46684", "end": "0x3C4669C", "slot": "drawer_entry", "kind": "slot_or_tail", "native": "0xA6EF20"},
+        "drawer_container": {"start": "0x3C4666C", "end": "0x3C46684", "slot": "drawer_container", "kind": "slot_or_tail", "native": "0xA6F730"},
+        "drawer_assign": {"start": "0x3C4663C", "end": "0x3C46654", "slot": "drawer_assign", "kind": "slot_or_tail", "native": "0x1211C00"},
+        "drawer_icon": {"start": "0x3C46654", "end": "0x3C4666C", "slot": "drawer_icon", "kind": "slot_or_tail", "native": "0xA75EF0"}
+      },
+      "slots": {
+        "equip_probe": {"address": "0x4E9B058", "size": 8, "type": "code pointer", "writer": "Equipment Change Probe or Armory Drawer DT_INIT"},
+        "drawer_filter": {"address": "0x4E9B0F8", "size": 8, "type": "code pointer", "writer": "Armory Drawer DT_INIT (v0.3+)"},
+        "drawer_container": {"address": "0x4E9B068", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_entry": {"address": "0x4E9B070", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_array": {"address": "0x4E9B078", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_assign": {"address": "0x4E9B080", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.8 DT_INIT"},
+        "drawer_icon": {"address": "0x4E9B088", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.8 DT_INIT"}
+      },
+      "reads_code": [
+        {"address": "0xA7ACD4", "original": "ff0306d1", "why": "The instruction the equip log resumes at (sub sp, sp, #0x180)"}
+      ]
+    },
+    "armory-drawer-v09": {
+      "name": "Hyrule Armory Drawer v0.9 (L / L1 two equipment rows)",
+      "subsdk": "subsdk5",
+      "module_name": "HyruleArmoryDrawerV09",
+      "shares": "equip-probe",
+      "hooks": [
+        {"id": "equip", "address": "0xA7ACD0", "original": "7f2303d5", "original_asm": "pacibsp",
+         "patched": "b", "bridge": "equip_probe", "note": "Same site, bridge and slot as the Equipment Change Probe: logs each native equip, then resumes the routine"},
+        {"id": "filter", "address": "0xA6E1E4", "original": "43a2ec97", "original_asm": "bl 0x596af0",
+         "patched": "bl", "bridge": "drawer_filter", "note": "Same site, bridge and slot as Armory Drawer v0.3-v0.6: per-entry list filter; in Armory mode lists owned Swords / Shields usable at Link's age, otherwise the native filter"},
+        {"id": "container", "address": "0xA6E150", "original": "78050094", "original_asm": "bl 0xa6f730",
+         "patched": "bl", "bridge": "drawer_container", "note": "List build: the container to walk. Decides Armory mode for this build (L held, R not) and returns the equipment array (0xA6F790) in that mode, else the item array"},
+        {"id": "entry", "address": "0xA6E1B8", "original": "5a030094", "original_asm": "bl 0xa6ef20",
+         "patched": "bl", "bridge": "drawer_entry", "note": "List build: entry getter 0xA6EF20(pouch, 0, i); array 1 in Armory mode"},
+        {"id": "array1", "address": "0x33C8C90", "original": "809a5a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array2", "address": "0x33C8F88", "original": "c2995a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array3", "address": "0x33C9EB8", "original": "f6955a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array4", "address": "0x33CA16C", "original": "49955a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "open_assign", "address": "0x33C8ED4", "original": "4b237997", "original_asm": "bl 0x1211c00", "patched": "bl", "bridge": "drawer_assign", "note": "Block the native open-time item fallback for the active Armory screen."},
+        {"id": "close_assign", "address": "0x33C9AB4", "original": "53207997", "original_asm": "bl 0x1211c00", "patched": "bl", "bridge": "drawer_assign", "note": "On non-cancel close, route an aimed Armory selection to native equip."},
+        {"id": "slot_icon", "address": "0x33CA28C", "original": "19af5a97", "original_asm": "bl 0xa75ef0", "patched": "bl", "bridge": "drawer_icon", "note": "Use the stock slot and its native picture replacers with the equipment icon names."},
+        {"id": "grid_update", "address": "0x33C9270", "original": "7f2303d5", "original_asm": "pacibsp", "patched": "b", "bridge": "drawer_grid", "note": "Native shortcut part cursor update. Armory positions and navigates its two equipment rows."}
+      ],
+      "bridges": {
+        "equip_probe": {"start": "0x3C466CC", "end": "0x3C466E8", "slot": "equip_probe", "kind": "slot_or_replay", "replay": "hint #27", "resume": "0xA7ACD4"},
+        "drawer_filter": {"start": "0x3C466B4", "end": "0x3C466CC", "slot": "drawer_filter", "kind": "slot_or_tail", "native": "0x596AF0"},
+        "drawer_array": {"start": "0x3C4669C", "end": "0x3C466B4", "slot": "drawer_array", "kind": "slot_or_tail", "native": "0xA6F690"},
+        "drawer_entry": {"start": "0x3C46684", "end": "0x3C4669C", "slot": "drawer_entry", "kind": "slot_or_tail", "native": "0xA6EF20"},
+        "drawer_container": {"start": "0x3C4666C", "end": "0x3C46684", "slot": "drawer_container", "kind": "slot_or_tail", "native": "0xA6F730"},
+        "drawer_assign": {"start": "0x3C4663C", "end": "0x3C46654", "slot": "drawer_assign", "kind": "slot_or_tail", "native": "0x1211C00"},
+        "drawer_icon": {"start": "0x3C46654", "end": "0x3C4666C", "slot": "drawer_icon", "kind": "slot_or_tail", "native": "0xA75EF0"},
+        "drawer_grid": {"start": "0x3C46620", "end": "0x3C4663C", "slot": "drawer_grid", "kind": "slot_or_replay", "replay": "hint #27", "resume": "0x33C9274"}
+      },
+      "slots": {
+        "equip_probe": {"address": "0x4E9B058", "size": 8, "type": "code pointer", "writer": "Equipment Change Probe or Armory Drawer DT_INIT"},
+        "drawer_filter": {"address": "0x4E9B0F8", "size": 8, "type": "code pointer", "writer": "Armory Drawer DT_INIT (v0.3+)"},
+        "drawer_container": {"address": "0x4E9B068", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_entry": {"address": "0x4E9B070", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_array": {"address": "0x4E9B078", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_assign": {"address": "0x4E9B080", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.8 DT_INIT"},
+        "drawer_icon": {"address": "0x4E9B088", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.8 DT_INIT"},
+        "drawer_grid": {"address": "0x4E9B090", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.9 DT_INIT"}
+      },
+      "reads_code": [
+        {"address": "0xA7ACD4", "original": "ff0306d1", "why": "The instruction the equip log resumes at (sub sp, sp, #0x180)"},
+        {"address": "0x33C9274", "original": "ea0f1afc", "why": "Guard the native cursor update resume."}
+      ]
+    },
+    "armory-drawer-v091": {
+      "name": "Hyrule Armory Drawer v0.9.1 (L / L1 two equipment rows)",
+      "subsdk": "subsdk5",
+      "module_name": "HyruleArmoryDrawerV091",
+      "shares": "equip-probe",
+      "hooks": [
+        {"id": "equip", "address": "0xA7ACD0", "original": "7f2303d5", "original_asm": "pacibsp",
+         "patched": "b", "bridge": "equip_probe", "note": "Same site, bridge and slot as the Equipment Change Probe: logs each native equip, then resumes the routine"},
+        {"id": "filter", "address": "0xA6E1E4", "original": "43a2ec97", "original_asm": "bl 0x596af0",
+         "patched": "bl", "bridge": "drawer_filter", "note": "Same site, bridge and slot as Armory Drawer v0.3-v0.6: per-entry list filter; in Armory mode lists owned Swords / Shields usable at Link's age, otherwise the native filter"},
+        {"id": "container", "address": "0xA6E150", "original": "78050094", "original_asm": "bl 0xa6f730",
+         "patched": "bl", "bridge": "drawer_container", "note": "List build: the container to walk. Decides Armory mode for this build (L held, R not) and returns the equipment array (0xA6F790) in that mode, else the item array"},
+        {"id": "entry", "address": "0xA6E1B8", "original": "5a030094", "original_asm": "bl 0xa6ef20",
+         "patched": "bl", "bridge": "drawer_entry", "note": "List build: entry getter 0xA6EF20(pouch, 0, i); array 1 in Armory mode"},
+        {"id": "array1", "address": "0x33C8C90", "original": "809a5a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array2", "address": "0x33C8F88", "original": "c2995a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array3", "address": "0x33C9EB8", "original": "f6955a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array4", "address": "0x33CA16C", "original": "49955a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "open_assign", "address": "0x33C8ED4", "original": "4b237997", "original_asm": "bl 0x1211c00", "patched": "bl", "bridge": "drawer_assign", "note": "Block the native open-time item fallback for the active Armory screen."},
+        {"id": "close_assign", "address": "0x33C9AB4", "original": "53207997", "original_asm": "bl 0x1211c00", "patched": "bl", "bridge": "drawer_assign", "note": "On non-cancel close, route an aimed Armory selection to native equip."},
+        {"id": "slot_icon", "address": "0x33CA28C", "original": "19af5a97", "original_asm": "bl 0xa75ef0", "patched": "bl", "bridge": "drawer_icon", "note": "Use the stock slot and its native picture replacers with the equipment icon names."},
+        {"id": "grid_update", "address": "0x33C9270", "original": "7f2303d5", "original_asm": "pacibsp", "patched": "b", "bridge": "drawer_grid", "note": "Native shortcut part cursor update. Armory positions and navigates its two equipment rows."}
+      ],
+      "bridges": {
+        "equip_probe": {"start": "0x3C466CC", "end": "0x3C466E8", "slot": "equip_probe", "kind": "slot_or_replay", "replay": "hint #27", "resume": "0xA7ACD4"},
+        "drawer_filter": {"start": "0x3C466B4", "end": "0x3C466CC", "slot": "drawer_filter", "kind": "slot_or_tail", "native": "0x596AF0"},
+        "drawer_array": {"start": "0x3C4669C", "end": "0x3C466B4", "slot": "drawer_array", "kind": "slot_or_tail", "native": "0xA6F690"},
+        "drawer_entry": {"start": "0x3C46684", "end": "0x3C4669C", "slot": "drawer_entry", "kind": "slot_or_tail", "native": "0xA6EF20"},
+        "drawer_container": {"start": "0x3C4666C", "end": "0x3C46684", "slot": "drawer_container", "kind": "slot_or_tail", "native": "0xA6F730"},
+        "drawer_assign": {"start": "0x3C4663C", "end": "0x3C46654", "slot": "drawer_assign", "kind": "slot_or_tail", "native": "0x1211C00"},
+        "drawer_icon": {"start": "0x3C46654", "end": "0x3C4666C", "slot": "drawer_icon", "kind": "slot_or_tail", "native": "0xA75EF0"},
+        "drawer_grid": {"start": "0x3C46620", "end": "0x3C4663C", "slot": "drawer_grid", "kind": "slot_or_replay", "replay": "hint #27", "resume": "0x33C9274"}
+      },
+      "slots": {
+        "equip_probe": {"address": "0x4E9B058", "size": 8, "type": "code pointer", "writer": "Equipment Change Probe or Armory Drawer DT_INIT"},
+        "drawer_filter": {"address": "0x4E9B0F8", "size": 8, "type": "code pointer", "writer": "Armory Drawer DT_INIT (v0.3+)"},
+        "drawer_container": {"address": "0x4E9B068", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_entry": {"address": "0x4E9B070", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_array": {"address": "0x4E9B078", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_assign": {"address": "0x4E9B080", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.8 DT_INIT"},
+        "drawer_icon": {"address": "0x4E9B088", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.8 DT_INIT"},
+        "drawer_grid": {"address": "0x4E9B090", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.9 DT_INIT"}
+      },
+      "reads_code": [
+        {"address": "0xA7ACD4", "original": "ff0306d1", "why": "The instruction the equip log resumes at (sub sp, sp, #0x180)"},
+        {"address": "0x33C9274", "original": "ea0f1afc", "why": "Guard the native cursor update resume."}
+      ]
+    },
+    "armory-drawer-v092": {
+      "name": "Hyrule Armory Drawer v0.9.2 (L / L1 centered equipment rows)",
+      "subsdk": "subsdk5",
+      "module_name": "HyruleArmoryDrawerV092",
+      "shares": "equip-probe",
+      "hooks": [
+        {"id": "equip", "address": "0xA7ACD0", "original": "7f2303d5", "original_asm": "pacibsp",
+         "patched": "b", "bridge": "equip_probe", "note": "Same site, bridge and slot as the Equipment Change Probe: logs each native equip, then resumes the routine"},
+        {"id": "filter", "address": "0xA6E1E4", "original": "43a2ec97", "original_asm": "bl 0x596af0",
+         "patched": "bl", "bridge": "drawer_filter", "note": "Same site, bridge and slot as Armory Drawer v0.3-v0.6: per-entry list filter; in Armory mode lists owned Swords / Shields usable at Link's age, otherwise the native filter"},
+        {"id": "container", "address": "0xA6E150", "original": "78050094", "original_asm": "bl 0xa6f730",
+         "patched": "bl", "bridge": "drawer_container", "note": "List build: the container to walk. Decides Armory mode for this build (L held, R not) and returns the equipment array (0xA6F790) in that mode, else the item array"},
+        {"id": "entry", "address": "0xA6E1B8", "original": "5a030094", "original_asm": "bl 0xa6ef20",
+         "patched": "bl", "bridge": "drawer_entry", "note": "List build: entry getter 0xA6EF20(pouch, 0, i); array 1 in Armory mode"},
+        {"id": "array1", "address": "0x33C8C90", "original": "809a5a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array2", "address": "0x33C8F88", "original": "c2995a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array3", "address": "0x33C9EB8", "original": "f6955a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array4", "address": "0x33CA16C", "original": "49955a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "open_assign", "address": "0x33C8ED4", "original": "4b237997", "original_asm": "bl 0x1211c00", "patched": "bl", "bridge": "drawer_assign", "note": "Block the native open-time item fallback for the active Armory screen."},
+        {"id": "close_assign", "address": "0x33C9AB4", "original": "53207997", "original_asm": "bl 0x1211c00", "patched": "bl", "bridge": "drawer_assign", "note": "On non-cancel close, route an aimed Armory selection to native equip."},
+        {"id": "slot_icon", "address": "0x33CA28C", "original": "19af5a97", "original_asm": "bl 0xa75ef0", "patched": "bl", "bridge": "drawer_icon", "note": "Use the stock slot and its native picture replacers with the equipment icon names."},
+        {"id": "grid_update", "address": "0x33C9270", "original": "7f2303d5", "original_asm": "pacibsp", "patched": "b", "bridge": "drawer_grid", "note": "Native shortcut part cursor update. Armory positions and navigates its two equipment rows."},
+        {"id": "grid_position", "address": "0x1503408", "original": "f61bb497", "original_asm": "bl 0x20a3e0", "patched": "bl", "bridge": "drawer_grid_position", "note": "Final slide-list layout writes the displayed content root. Substitute coordinates only for the native list of the active Armory screen."}
+      ],
+      "bridges": {
+        "equip_probe": {"start": "0x3C466CC", "end": "0x3C466E8", "slot": "equip_probe", "kind": "slot_or_replay", "replay": "hint #27", "resume": "0xA7ACD4"},
+        "drawer_filter": {"start": "0x3C466B4", "end": "0x3C466CC", "slot": "drawer_filter", "kind": "slot_or_tail", "native": "0x596AF0"},
+        "drawer_array": {"start": "0x3C4669C", "end": "0x3C466B4", "slot": "drawer_array", "kind": "slot_or_tail", "native": "0xA6F690"},
+        "drawer_entry": {"start": "0x3C46684", "end": "0x3C4669C", "slot": "drawer_entry", "kind": "slot_or_tail", "native": "0xA6EF20"},
+        "drawer_container": {"start": "0x3C4666C", "end": "0x3C46684", "slot": "drawer_container", "kind": "slot_or_tail", "native": "0xA6F730"},
+        "drawer_assign": {"start": "0x3C4663C", "end": "0x3C46654", "slot": "drawer_assign", "kind": "slot_or_tail", "native": "0x1211C00"},
+        "drawer_icon": {"start": "0x3C46654", "end": "0x3C4666C", "slot": "drawer_icon", "kind": "slot_or_tail", "native": "0xA75EF0"},
+        "drawer_grid": {"start": "0x3C46620", "end": "0x3C4663C", "slot": "drawer_grid", "kind": "slot_or_replay", "replay": "hint #27", "resume": "0x33C9274"},
+        "drawer_grid_position": {"start": "0x3C46A70", "end": "0x3C46A88", "slot": "drawer_grid_position", "kind": "slot_or_tail", "native": "0x20A3E0"}
+      },
+      "slots": {
+        "equip_probe": {"address": "0x4E9B058", "size": 8, "type": "code pointer", "writer": "Equipment Change Probe or Armory Drawer DT_INIT"},
+        "drawer_filter": {"address": "0x4E9B0F8", "size": 8, "type": "code pointer", "writer": "Armory Drawer DT_INIT (v0.3+)"},
+        "drawer_container": {"address": "0x4E9B068", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_entry": {"address": "0x4E9B070", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_array": {"address": "0x4E9B078", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_assign": {"address": "0x4E9B080", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.8 DT_INIT"},
+        "drawer_icon": {"address": "0x4E9B088", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.8 DT_INIT"},
+        "drawer_grid": {"address": "0x4E9B090", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.9 DT_INIT"},
+        "drawer_grid_position": {"address": "0x4E9B098", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.9.2 DT_INIT"}
+      },
+      "reads_code": [
+        {"address": "0xA7ACD4", "original": "ff0306d1", "why": "The instruction the equip log resumes at (sub sp, sp, #0x180)"},
+        {"address": "0x33C9274", "original": "ea0f1afc", "why": "Guard the native cursor update resume."}
+      ]
+    },
+    "armory-sync": {
+      "name": "Hyrule Armory Sync",
+      "subsdk": "subsdk5",
+      "module_name": "HyruleArmorySync",
+      "shares": "equip-probe",
+      "hooks": [
+        {"id": "equip", "address": "0xA7ACD0", "original": "7f2303d5", "original_asm": "pacibsp",
+         "patched": "b", "bridge": "equip_probe", "note": "Same site, bridge and slot as the Equipment Change Probe: logs each native equip, then resumes the routine"},
+        {"id": "filter", "address": "0xA6E1E4", "original": "43a2ec97", "original_asm": "bl 0x596af0",
+         "patched": "bl", "bridge": "drawer_filter", "note": "Same site, bridge and slot as Armory Drawer v0.3-v0.6: per-entry list filter; in Armory mode lists owned Swords / Shields usable at Link's age, otherwise the native filter"},
+        {"id": "container", "address": "0xA6E150", "original": "78050094", "original_asm": "bl 0xa6f730",
+         "patched": "bl", "bridge": "drawer_container", "note": "List build: the container to walk. Decides Armory mode for this build (L held, R not) and returns the equipment array (0xA6F790) in that mode, else the item array"},
+        {"id": "entry", "address": "0xA6E1B8", "original": "5a030094", "original_asm": "bl 0xa6ef20",
+         "patched": "bl", "bridge": "drawer_entry", "note": "List build: entry getter 0xA6EF20(pouch, 0, i); array 1 in Armory mode"},
+        {"id": "array1", "address": "0x33C8C90", "original": "809a5a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array2", "address": "0x33C8F88", "original": "c2995a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array3", "address": "0x33C9EB8", "original": "f6955a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "array4", "address": "0x33CA16C", "original": "49955a97", "original_asm": "bl 0xa6f690",
+         "patched": "bl", "bridge": "drawer_array", "note": "Quick-select screen 0xA6F690(pouch, 0); array 1 in Armory mode"},
+        {"id": "open_assign", "address": "0x33C8ED4", "original": "4b237997", "original_asm": "bl 0x1211c00", "patched": "bl", "bridge": "drawer_assign", "note": "Block the native open-time item fallback for the active Armory screen."},
+        {"id": "close_assign", "address": "0x33C9AB4", "original": "53207997", "original_asm": "bl 0x1211c00", "patched": "bl", "bridge": "drawer_assign", "note": "On non-cancel close, route an aimed Armory selection to native equip."},
+        {"id": "slot_icon", "address": "0x33CA28C", "original": "19af5a97", "original_asm": "bl 0xa75ef0", "patched": "bl", "bridge": "drawer_icon", "note": "Use the stock slot and its native picture replacers with the equipment icon names."},
+        {"id": "grid_update", "address": "0x33C9270", "original": "7f2303d5", "original_asm": "pacibsp", "patched": "b", "bridge": "drawer_grid", "note": "Native shortcut part cursor update. Armory positions and navigates its two equipment rows."},
+        {"id": "grid_position", "address": "0x1503408", "original": "f61bb497", "original_asm": "bl 0x20a3e0", "patched": "bl", "bridge": "drawer_grid_position", "note": "Final slide-list layout writes the displayed content root. Substitute coordinates only for the native list of the active Armory screen."},
+        {"id": "sort_toggle", "address": "0x32EA770", "original": "04060394", "original_asm": "bl 0x33abf80", "patched": "bl", "bridge": "drawer_sort_toggle", "note": "Skip the shortcut sort preference write while L1 opens Armory."},
+        {"id": "sort_read", "address": "0xA6E174", "original": "0787de97", "original_asm": "bl 0x20fd90", "patched": "bl", "bridge": "drawer_sort_read", "note": "Route the Armory list builder through the normal equipment filter even if R1 uses recent sorting."},
+        {"id": "append_blanks", "address": "0xA6E254", "original": "8750c794", "original_asm": "bl 0x3c42470", "patched": "bl", "bridge": "drawer_append_blanks", "note": "Insert the two Armory-only blank cells in the transient shortcut list before native unlock."},
+        {"id": "sort_panes", "address": "0x33F9590", "original": "703b3897", "original_asm": "bl 0x208350", "patched": "bl", "bridge": "drawer_sort_panes", "note": "Capture the outer ShortCut layout for sort pane and prompt visibility."}
+      ],
+      "bridges": {
+        "equip_probe": {"start": "0x3C466CC", "end": "0x3C466E8", "slot": "equip_probe", "kind": "slot_or_replay", "replay": "hint #27", "resume": "0xA7ACD4"},
+        "drawer_filter": {"start": "0x3C466B4", "end": "0x3C466CC", "slot": "drawer_filter", "kind": "slot_or_tail", "native": "0x596AF0"},
+        "drawer_array": {"start": "0x3C4669C", "end": "0x3C466B4", "slot": "drawer_array", "kind": "slot_or_tail", "native": "0xA6F690"},
+        "drawer_entry": {"start": "0x3C46684", "end": "0x3C4669C", "slot": "drawer_entry", "kind": "slot_or_tail", "native": "0xA6EF20"},
+        "drawer_container": {"start": "0x3C4666C", "end": "0x3C46684", "slot": "drawer_container", "kind": "slot_or_tail", "native": "0xA6F730"},
+        "drawer_assign": {"start": "0x3C4663C", "end": "0x3C46654", "slot": "drawer_assign", "kind": "slot_or_tail", "native": "0x1211C00"},
+        "drawer_icon": {"start": "0x3C46654", "end": "0x3C4666C", "slot": "drawer_icon", "kind": "slot_or_tail", "native": "0xA75EF0"},
+        "drawer_grid": {"start": "0x3C46620", "end": "0x3C4663C", "slot": "drawer_grid", "kind": "slot_or_replay", "replay": "hint #27", "resume": "0x33C9274"},
+        "drawer_grid_position": {"start": "0x3C46A70", "end": "0x3C46A88", "slot": "drawer_grid_position", "kind": "slot_or_tail", "native": "0x20A3E0"},
+        "drawer_sort_toggle": {"start": "0x3C46A88", "end": "0x3C46AA0", "slot": "drawer_sort_toggle", "kind": "slot_or_tail", "native": "0x33ABF80"},
+        "drawer_sort_read": {"start": "0x3C46AA0", "end": "0x3C46AB8", "slot": "drawer_sort_read", "kind": "slot_or_tail", "native": "0x20FD90"},
+        "drawer_append_blanks": {"start": "0x3C46AB8", "end": "0x3C46AD0", "slot": "drawer_append_blanks", "kind": "slot_or_tail", "native": "0x3C42470"},
+        "drawer_sort_panes": {"start": "0x3C46AD0", "end": "0x3C46AE8", "slot": "drawer_sort_panes", "kind": "slot_or_tail", "native": "0x208350"}
+      },
+      "slots": {
+        "equip_probe": {"address": "0x4E9B058", "size": 8, "type": "code pointer", "writer": "Equipment Change Probe or Armory Drawer DT_INIT"},
+        "drawer_filter": {"address": "0x4E9B0F8", "size": 8, "type": "code pointer", "writer": "Armory Drawer DT_INIT (v0.3+)"},
+        "drawer_container": {"address": "0x4E9B068", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_entry": {"address": "0x4E9B070", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_array": {"address": "0x4E9B078", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.7+ DT_INIT"},
+        "drawer_assign": {"address": "0x4E9B080", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.8 DT_INIT"},
+        "drawer_icon": {"address": "0x4E9B088", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.8 DT_INIT"},
+        "drawer_grid": {"address": "0x4E9B090", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.9 DT_INIT"},
+        "drawer_grid_position": {"address": "0x4E9B098", "size": 8, "type": "code pointer", "writer": "Armory Drawer v0.9.2 DT_INIT"},
+        "drawer_sort_toggle": {"address": "0x4E9B0A0", "size": 8, "type": "code pointer", "writer": "Hyrule Armory Sync DT_INIT"},
+        "drawer_sort_read": {"address": "0x4E9B0A8", "size": 8, "type": "code pointer", "writer": "Hyrule Armory Sync DT_INIT"},
+        "drawer_append_blanks": {"address": "0x4E9B0B0", "size": 8, "type": "code pointer", "writer": "Hyrule Armory Sync DT_INIT"},
+        "drawer_sort_panes": {"address": "0x4E9B0B8", "size": 8, "type": "code pointer", "writer": "Hyrule Armory Sync DT_INIT"}
+      },
+      "reads_code": [
+        {"address": "0xA7ACD4", "original": "ff0306d1", "why": "The instruction the equip log resumes at (sub sp, sp, #0x180)"},
+        {"address": "0x33C9274", "original": "ea0f1afc", "why": "Guard the native cursor update resume."}
+      ]
+    },
+    "edge": {
+      "name": "Edge-to-Edge Ultrawide HUD",
+      "subsdk": "subsdk6",
+      "module_name": "HyruleEdgeToEdge",
+      "hooks": [
+        {"id": "ui_update", "address": "0x340A4B4", "original": "0304fe97", "original_asm": "bl 0x338b4c0",
+         "patched": "bl", "bridge": "edge", "note": "UI manager update; native call runs first inside the module"}
+      ],
+      "bridges": {
+        "edge": {"start": "0x3C46780", "end": "0x3C46798", "slot": "edge", "kind": "slot_or_tail", "native": "0x338B4C0"}
+      },
+      "slots": {
+        "edge":       {"address": "0x4E9B020", "size": 8, "type": "code pointer", "writer": "edge module init (only when a supported Ultrawide patch is recognised)"},
+        "edge_shift": {"address": "0x4E9B040", "size": 4, "type": "f32 bits", "writer": "edge module init",
+                       "handshake": "horizontal distance (HUD design units) the edge-anchored groups move outward; 0 = Edge-to-Edge inactive. Read by Rupee and by the shared notification routine"}
+      },
+      "reads_code": [
+        {"address": "0x774368", "original": "411040ad", "why": "Ultrawide's 2D-canvas hook; the module follows its branch and reads the squeeze factor from the routine it lands in"}
+      ]
+    }
+  },
+
+  "reserved": [
+    {"start": "0x3C46774", "end": "0x3C46780", "for": "rupee growth"},
+    {"start": "0x3C467F8", "end": "0x3C46800", "for": "future suite add-ons, unallocated"},
+    {"start": "0x4E9B044", "end": "0x4E9B048", "for": "future shared values"},
+    {"start": "0x4E9B060", "end": "0x4E9B068", "for": "taken outside the suite: Wallet Color Sync v0.3 (subsdk3) bridge slot for its UI-update hook at 0x340A4B0 (bridge 0x3C46E80); found 2026-11-15 when Armory Drawer v0.1/v0.2 shared it and hung the game"},
+    {"start": "0x4E9B0C0", "end": "0x4E9B0F8", "for": "future shared values"}
+  ],
+
+  "third_party": {
+    "lichii_builtins": {
+      "source": "zortos293/Lichii src/core/file_sys/patch_manager.cpp. A built-in is skipped as a whole when any byte of any of its records was already changed by a user mod; built-ins are applied after all user IPS files. Loader logic is identical in builds 95 (222877d), 150 (17baed7), 160 (2eb5f08), 177 (87d84d5).",
+      "builds": {
+        "95":  {"commit": "222877d", "text": [["0x805BD0","0x805BD4","Max Resolution"],["0x6E6CC4","0x6E6CC8","Dynamic FPS call"]],
+                "padding": [["0x3C46200","0x3C46278","Dynamic FPS"]], "bss": [["0x4E9FE00","0x4E9FE10","Dynamic FPS state"]]},
+        "150": {"commit": "17baed7", "text": [["0x805BD0","0x805BD4","Max Resolution"],["0x6E6CC4","0x6E6CC8","Dynamic FPS / FPS Unlock call"]],
+                "padding": [["0x3C46200","0x3C46280","FPS Unlock (Dynamic FPS: to 0x3C46278)"]], "bss": [["0x4E9FE00","0x4E9FE10","FPS state"]]},
+        "160": {"commit": "2eb5f08", "text": [["0x805BD0","0x805BD4","Max Resolution"],["0x6E6CC4","0x6E6CC8","Dynamic FPS / FPS Unlock call"],["0xC2A36C","0xC2A370","Texture Pool x2 call"]],
+                "padding": [["0x3C46200","0x3C46280","FPS Unlock"],["0x3C462C0","0x3C462CC","Texture Pool x2"]], "bss": [["0x4E9FE00","0x4E9FE10","FPS state"]]},
+        "177": {"commit": "87d84d5", "text": [["0x805BD0","0x805BD4","Max Resolution"],["0x806420","0x806424","DLSS render scale"],["0x6E6CC4","0x6E6CC8","Dynamic FPS / FPS Unlock call"],["0xC2A36C","0xC2A370","Texture Pool x2 call"]],
+                "padding": [["0x3C46200","0x3C46280","FPS Unlock"],["0x3C462C0","0x3C462CC","Texture Pool x2"]], "bss": [["0x4E9FE00","0x4E9FE10","FPS state"]]},
+        "head-3cdc503": {"commit": "3cdc503", "note": "unreleased development head on 2026-11-14; listed so the next release does not surprise us",
+                "text": [["0x805BD0","0x805BD4","Max Resolution"],["0x806420","0x806424","DLSS render scale"],["0x6E6CC4","0x6E6CC8","FPS call"],["0xC2A36C","0xC2A370","Texture Pool x2 call"],
+                         ["0x475F8","0x475FC","water steps"],["0x4760C","0x47610","water steps"],["0x415300","0x415304","sound gate"],["0x415334","0x415338","sound feed"],
+                         ["0xA68300","0xA68304","step HUD"],["0x3293410","0x3293414","step replay"],["0x2F53268","0x2F5326C","step hitstop"],["0x53F914","0x53F918","step ambient"],
+                         ["0x13A070","0x13A074","ground velocity"],["0x13D710","0x13D714","ground velocity"],["0x389AC2C","0x389AC30","ground velocity"],["0x261EB18","0x261EB1C","turn speed"]],
+                "padding": [["0x3C46200","0x3C46280","FPS Unlock"],["0x3C46280","0x3C46290","sound feed"],["0x3C462C0","0x3C462CC","Texture Pool x2"],["0x3C46300","0x3C46394","water steps"],
+                            ["0x3C46800","0x3C4687C","sound gate"],["0x3C46900","0x3C46A68","step counters / turn speed"]],
+                "bss": [["0x4E9FE00","0x4E9FFC0","FPS Unlock state (0x1C0 bytes)"]]}
+      }
+    },
+    "ultrawide": {
+      "source": "craftycorvid/oot-mod (MIT). Every screen variant of a release uses the same cave range and hook set; variants differ only in constants.",
+      "releases": {
+        "pre-1.0 (the file the user has as 'v1.0.1', sha256 558aa6b0...)": {"cave": ["0x3C46400","0x3C465E4"]},
+        "1.0.0": {"cave": ["0x3C46400","0x3C46604"]},
+        "1.0.1": {"cave": ["0x3C46400","0x3C46610"]},
+        "1.1.0": {"cave": ["0x3C46800","0x3C46A10"]},
+        "1.1.1": {"cave": ["0x3C46800","0x3C46A1C"]},
+        "1.2.0": {"cave": ["0x3C46C00","0x3C46E1C"]}
+      },
+      "hook_sites": ["0x4F1E8","0x20C2B0","0x20C2B8","0x23B9A8","0x25D76C","0x33B82C","0x774368","0xC2A36C","0x1202EE0","0x1202EE4","0x31F39F4","0x31F39F8","0x31F3A00","0x31F3A04","0x3485CC0","0x3B5C758"],
+      "variants_1_2_0": {
+        "Ultrawide 21x9 (3440x1440)": {"squeeze": 0.744186, "axis": "x", "render": "3440x1440", "edge_shift": 660.0},
+        "Ultrawide 21x9 (2560x1080)": {"squeeze": 0.75,     "axis": "x", "render": "2560x1080", "edge_shift": 640.0},
+        "Ultrawide 21x9 (5120x2160)": {"squeeze": 0.75,     "axis": "x", "render": "3416x1440", "edge_shift": 640.0},
+        "Super Ultrawide 32x9":       {"squeeze": 0.5,      "axis": "x", "render": "4096x1152", "edge_shift": 1920.0},
+        "Widescreen 16x10":           {"squeeze": 0.9,      "axis": "y", "render": "2304x1440", "edge_shift": 0.0, "note": "HUD is letterboxed vertically; Edge-to-Edge stays inactive"}
+      }
+    },
+    "sprint": {
+      "subsdk": "subsdk8",
+      "inline_hook_sites": ["0x4AE790","0x4AFA90","0xC07F38","0xC07F3C","0x3469564","0x339BC40"],
+      "hook_span": "0x20",
+      "note": "exlaunch inline hooks patched at run time; sites taken from the immediates in the user's subsdk8"
+    },
+    "game": {"subsdk": "subsdk0"}
+  },
+
+  "equipment_probe_evidence": {
+    "loader": "The local base and v131072 NUP ExeFS contain main, main.npdm, rtld, sdk and subsdk0. Installed title mods occupy subsdk6 through subsdk9. Build 95 source lists subsdk0 through subsdk9 and local Build 150 and 177 binaries contain the same fixed names.",
+    "game_data": {
+      "manager_indirect": "0x4C7E180",
+      "find_struct": "0x9B3EB0",
+      "read_string64_member": "0xA7A860",
+      "parent_hash": "0x060890B0",
+      "sword_member_hash": "0xB6F13A1D",
+      "shield_member_hash": "0x820A7EA3",
+      "evidence": "GameDataList.Product.110.byml and native restore at 0x2DF6C80. These are the member hashes under PlayerStatus, not the full saved field hashes."
+    }
+  },
+
+  "equipment_visual_evidence": {
+    "about": "Native functions and constants the visual Sword/Shield modules call or check. Read-only facts about the registered main (static disassembly, 2026-11-14); see docs/EQUIPMENT_HUD.md 'Native child-layout contract'. Nothing here is written by any mod.",
+    "screen": {
+      "manager_cell": "0x4C7E098", "find_screen": "0x837240", "player_status_hash": "0x5C7F1C3C",
+      "open_gate": "0xA687F0", "player_status_vtable": "0x4BEB710",
+      "load_layout_vslot": "0x2C8", "load_layout": "0x439830", "resource_accessor": "0x168",
+      "evidence": "0x8371E0 reads FindScreen(PlayerStatus_00)+0x350, so the screen is the 0x3A8-byte class with vtable 0x4BEB710 (init 0x33F5D20). Its vtable+0x2C8 is the stock Screen layout loader 0x439830, which 0x771F70 calls for runtime layouts"
+    },
+    "layout": {
+      "object_vtable": "0x4C21970", "object_size": "0x98", "is_built": "0x43A540", "set_clone": "0x154A820",
+      "attach_child": "0x215DC0", "detach_child": "0x205FE0", "find_pane": "0x43E1E0", "find_part": "0x43C3E0",
+      "find_anim": "0x43C7A0", "anim_frame": "0x2D2D90", "set_translate": "0x20A3E0", "set_visible": "0x20AEA0",
+      "evidence": "0x771F70 (20 game callers) initialises a 0x98-byte layout object, loads it through the screen's 0x2C8 loader, sets the clone flag (0x154A820) and links the wrapper into the owner's layout group; 0x215DC0 links the child into the parent layout's child list (+0x128) at a pane. The screen destructor (0xA82D40) finalises every clone in the group through 0x43A560 and the teardown zeroes wrapper+0x40 (object+0x80)"
+    },
+    "layout_archive": {
+      "screen_resource": "0x20", "archive_selector": "0x58", "selector_mode": "0x48",
+      "select_screen_archive": "0x377BA60", "select_archive_vslot": "0x40",
+      "archive_data": "0x88", "sarc_vtable_got": "0x4C973D0", "sarc_init": "0x439CC0",
+      "sarc_lookup_vslot": "0x30",
+      "evidence": "0x43A13C-0x43A27C chooses the layout archive, initializes a temporary SARC accessor, and looks up <name>.buil. 0x377BA60 is the bounded native form of the mode-1 screen archive scan at 0x43A154. Part records at UIL+0xC8 are consumed by 0x152F990 and loaded through 0x439F90, which calls the same 0x43A0E0. Screen+0x268 is a texture accessor (0x191B00), and 0x4366E0 initializes a separate archive resource object."
+    },
+    "icon": {
+      "controller_vtable_got": "0x4C973B0", "icon_component_vtable": "0x4BE22A8", "icon_init": "0xA37320", "set_icon": "0xA737E0",
+      "evidence": "PaEquipmentBtn_00 button init 0x43E9D0 builds the icon component exactly this way (0x43EA98-0x43EBF0); the equipment menu sets the icon with 0xA737E0 (0xF7A078) and ItemPattern with 0xA70E80"
+    },
+    "glyph": {
+      "text_desc_init": "0xA66F70", "guide_key": "0xA6AE50", "set_pane_text": "0xA67D30",
+      "write_text_box": "0x439520", "sword_key": 4, "shield_key": 6,
+      "evidence": "0xA67CA0 is the PaGuideKey_00 helper: desc init, GuideKeyIcon lookup, T_Icon_00 text. Key enum labels at 0x3F124F0+0x128: 4 = Y, 6 = ZL. Stock call at 0x33E8AA8 writes a named TextBox directly via 0x439520 with a resolved message descriptor."
+    },
+    "item_pattern": {
+      "table": "0x3F14340", "Weapon_Sword_Kokiri": 0, "Weapon_Sword_Master": 1, "Weapon_Sword_Giant": 2,
+      "Weapon_Sword_Biggoron": 3, "Weapon_Sword_BrokenGiant": 4, "Weapon_Shield_Deku": 5, "Weapon_Shield_Hylian": 6,
+      "Weapon_Shield_Mirror": 7,
+      "evidence": "0xA70E80 sets PaEquipmentBtn_00 ItemPattern to the item's index in the 26-entry name table at 0x3F14340+0x248"
+    }
+  },
+
+  "sword_icon_evidence": {
+    "about": "Sword v0.4 reuses the registered sword hooks, bridges and slots. Native calls are documented in docs/EQUIPMENT_ICON_RENDERING.md. event_cell/event_busy (v0.6 HUD gate): the HUD-visible test HUD of Time v1.0+ and Always-On Rupee v0.5+ use in game (src/time/probe.s hud_gate): manager **(main+0x4C7E090), flag bit 14 at +0xB8, 0xBCC100(manager, 0) event running, PlayerStatus screen +0x1A8 bit 0, then 0xA687F0.",
+    "clone_part": "0x771F70",
+    "init_replacer": "0xA374D0",
+    "replacer_vtable": "0x4BE2CB8",
+    "request_texture": "0xA73920",
+    "resolve_texture_path": "0xA74090",
+    "hash_texture_path": "0x1739E0",
+    "picture_accessor": "0x43B700",
+    "set_scale": "0xB29B20",
+    "set_alpha": "0x2D8AC0",
+    "event_cell": "0x4C7E090",
+    "event_busy": "0xBCC100"
+  },
+
+  "legacy": {
+    "note": "Our earlier builds. They must not be enabled together with suite builds of the same mod, and v0.5-v0.8 Rupee / v0.1-v0.3 Edge overlap the suite bridge block or each other's caves.",
+    "ranges": [
+      ["0x3C46278","0x3C462B8","HUD of Time v1.0-v1.2.1 bridges (overlaps Lichii FPS Unlock since build 150)"],
+      ["0x3C462C0","0x3C463FC","Rupee v0.7/v0.8 notification routine (sits on Lichii Texture Pool x2 since build 160)"],
+      ["0x3C46800","0x3C46FFC","Rupee v0.5-v0.7 cave (overlaps Ultrawide 1.1.x and 1.2.0)"],
+      ["0x3C46400","0x3C46BFC","Rupee v0.8 test cave (overlaps Ultrawide <=1.1.x)"],
+      ["0x3C46600","0x3C467D8","Edge-to-Edge v0.1/v0.2 cave (overlaps the suite bridge block)"],
+      ["0x3C46E20","0x3C46FF8","Edge-to-Edge v0.3 test cave"],
+      ["0x4E9FF00","0x4E9FF58","v0.5-v0.8 / v1.0-v1.2.1 state, flag and pointers (inside Lichii head's FPS Unlock state)"]
+    ]
+  }
+}

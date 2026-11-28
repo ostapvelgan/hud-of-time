@@ -1,0 +1,68 @@
+{TITLE}
+{UNDERLINE}
+For The Legend of Zelda: Ocarina of Time (Nintendo Switch 2) on the Lichii emulator.
+Game update v131072, main Build ID E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348.
+
+TEST BUILD - statically validated and emulated offline; see "Status" below.
+
+What it does
+------------
+Adds an in-game clock to the HUD, in the game's own font, on a number plate that
+matches the Rupee counter, with a sun by day and a crescent moon by night.
+[12H]   * 12-hour format with AM / PM, for example "4:29 PM".
+[24H]   * 24-hour format, "00:00" to "23:59", for example "16:29".
+  * The time is the game's world clock: it stops where the game's time stops.
+  * It hides with the rest of the HUD (menus, dialogue, cutscenes).
+  * Alone: the clock takes the Always-On Rupee Counter's position.
+    With Always-On Rupee Counter v0.9 or newer (either variant): the clock sits
+    directly above the counter.
+  * The "Saving" notice appears beneath the lowest of the two, and the small
+    location name appears at the top centre of the screen.
+  * With Edge-to-Edge Ultrawide HUD the clock follows the HUD to the screen edge.
+
+Install
+-------
+1. In Lichii: right-click the game > Properties > Add-Ons > Import Mod from ZIP.
+2. Untick or delete EVERY earlier "HUD of Time" / "Hyrule Timekeeper" entry and
+   the other format of this version. Only one clock may be enabled.
+3. If you use Always-On Rupee Counter or Edge-to-Edge Ultrawide HUD, update them
+   to the matching suite builds (Rupee v0.9, Edge-to-Edge v0.4). With an older
+   Rupee counter the clock cannot tell that the counter is there.
+4. Restart the game.
+
+The mod folder holds exefs/E0F3...3348.ips (four small records) and
+exefs/{SUBSDK} (the clock). No game files are included.
+
+Compatibility
+-------------
+  * Ultrawide mod (craftycorvid): every release from 1.0.0 to 1.2.0, any screen
+    variant. Not required.
+  * Lichii built-in patches (Max Resolution, Dynamic FPS, FPS Unlock, Texture
+    Pool x2, DLSS render scale): none is displaced. HUD of Time v1.0 - v1.2.1
+    made Lichii 150+ fall back from "FPS Unlock" to "Dynamic FPS".
+  * Sprint (subsdk8), PS5 / controller UI mods (RomFS only): no shared files.
+  * Another mod that ships its own exefs/{SUBSDK} cannot be enabled together
+    with this one.
+
+Status
+------
+The clock, icons and layout code are the v1.2 module that was verified in game.
+Changed: where its two small bridges sit in the game executable, where it keeps
+its two pointers, and how it notices the Rupee counter. The build passes the
+suite's static validator and the layout emulation. It has NOT yet been played.
+Please confirm in game: clock renders and advances, sun/moon switch at night,
+stacking with and without the Rupee counter, Auto-Save and location name.
+
+In the emulator log, a working install prints "[timekeeper] probe ready" and
+"[timekeeper] PlayerStatus clock and icon panes added". "[timekeeper] bridge
+unavailable" means the .ips was not applied.
+
+Changes
+-------
+v1.3    Compatibility rebuild: bridges and pointers moved to the suite's
+        registered locations, clear of Lichii's built-in patches; Rupee counter
+        detected through a versioned handshake instead of a code address.
+v1.2.1  (test only) Recognised only the relocated Rupee v0.8 test build.
+v1.2    "Saving" notice beneath the HUD stack; location name at the top centre.
+v1.1    Works without the Rupee counter (takes its position); 24-hour variant.
+v1.0    First release.

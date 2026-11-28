@@ -1,0 +1,122 @@
+{
+    "schema":  "hhs-package/1",
+    "id":  "pixelsage.hud-of-time",
+    "name":  "HUD of Time",
+    "version":  "1.4.0",
+    "authors":  [
+                    "PixelSage"
+                ],
+    "description":  "Keeps Hyrule\u0027s time of day in view: the clock, the sun and moon, and the day plate beside the hearts. HSML edition: no game rebuild.",
+    "license":  {
+                    "spdx":  "CC-BY-NC-ND-4.0",
+                    "files":  [
+                                  "NOTICES.txt"
+                              ]
+                },
+    "notices":  [
+                    "NOTICES.txt"
+                ],
+    "credits":  [
+                    {
+                        "name":  "PixelSage",
+                        "role":  "HUD of Time"
+                    },
+                    {
+                        "name":  "Clausioporosis",
+                        "role":  "HSML, the code mod loader this edition runs on (MIT; installed separately, not part of this package)"
+                    }
+                ],
+    "provides":  [
+                     "hhs.time-clock"
+                 ],
+    "native_equivalents":  [
+                               {
+                                   "backend":  "hhs-native",
+                                   "family":  "time",
+                                   "exe_symbol":  "hhs_time_ui"
+                               }
+                           ],
+    "dependencies":  [
+
+                     ],
+    "conflicts":  [
+
+                  ],
+    "compatibility":  {
+                          "verified":  [
+                                           {
+                                               "platform":  "hookshot",
+                                               "version":  "v3.0.2",
+                                               "level":  "gameplay",
+                                               "date":  "2026-11-21",
+                                               "note":  "Clock, sun icon and day plate shown on a stock exe with HSML 1.3.0 (user play test)."
+                                           }
+                                       ],
+                          "notes":  "Hooks and the clock plate data checked offline against Hookshot 3.0.2 and Longshot 3.0.0 executables and game files. Triforce: offered untested (the suite has not played it there; community testing welcome). Every hook is still checked first."
+                      },
+    "icon":  "clock",
+    "category":  "HUD",
+    "third_party":  [
+                        {
+                            "name":  "Zstandard decompressor 1.5.7 (Meta Platforms)",
+                            "license":  "BSD-3-Clause",
+                            "files":  [
+                                          "NOTICES.txt"
+                                      ]
+                        },
+                        {
+                            "name":  "hsml.h, the HSML API header (Clausioporosis)",
+                            "license":  "MIT",
+                            "files":  [
+                                          "NOTICES.txt"
+                                      ]
+                        }
+                    ],
+    "runtime":  {
+                    "loader":  "hsml",
+                    "hsml_api":  1,
+                    "hsml_min":  "1.3.0",
+                    "folder":  "HUD of Time",
+                    "variant":  {
+                                    "id":  "12h",
+                                    "label":  "12 Hour"
+                                },
+                    "builds":  [
+                                   {
+                                       "id":  "x64",
+                                       "platforms":  [
+                                                         "longshot",
+                                                         "hookshot"
+                                                     ],
+                                       "platforms_untested":  [
+                                                                  "triforce"
+                                                              ],
+                                       "files":  [
+                                                     {
+                                                         "from":  "hsml/HudOfTime.dll",
+                                                         "to":  "hsml/HudOfTime.dll",
+                                                         "sha256":  "9337de02fd814bff01cfb7902b5a6b3ae510dfca846655c73edf2c9c90034fb7"
+                                                     }
+                                                 ],
+                                       "requires":  {
+                                                        "guest_functions":  [
+                                                                                "0x8045a6f0",
+                                                                                "0x80464e60"
+                                                                            ],
+                                                        "hookable":  [
+                                                                         "0x8045a6f0",
+                                                                         "0x80464e60"
+                                                                     ],
+                                                        "host_symbols":  [
+                                                                             "a64_lookup",
+                                                                             "hos_sys_alloc",
+                                                                             "hos_log",
+                                                                             "hos_now_ns",
+                                                                             "hos_mark_written",
+                                                                             "hos_present_count"
+                                                                         ]
+                                                    }
+                                   }
+                               ]
+                }
+}

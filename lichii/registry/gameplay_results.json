@@ -1,0 +1,34 @@
+{
+ "about": "Configurations that a person actually played. Add an entry only for a real run; record the emulator build, the exact enabled mods and the main Build ID. Static validation results never go here. [PixelSage staging: other authors' mods and local paths redacted]",
+ "main_build_id": "E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348",
+ "results": [
+  {
+   "date": "2026-11-14",
+   "lichii": "177",
+   "ultrawide": "v1.2.0 3440x1440",
+   "mods": [
+    "Always-On Rupee Counter v0.8 - Current & Max (UW1.2 Test)",
+    "Edge-to-Edge Ultrawide HUD v0.3 (3440x1440) (UW1.2 Test)",
+    "HUD of Time v1.2.1 - 12 Hour (UW1.2 Rupee Test)",
+    "(other installed third-party mods: not listed)"
+   ],
+   "result": "works (pre-suite test builds)",
+   "source": "user report; enabled set and loader lines confirmed in the Lichii log (build nx2-build-177; FPS Unlock skipped: 'a user mod already patched main+0x3c46200')"
+  },
+  {
+   "date": "2026-11-14",
+   "lichii": "177",
+   "ultrawide": "v1.2.0 3440x1440",
+   "mods": [
+    "Always-On Rupee Counter v0.9 - Current & Max",
+    "Edge-to-Edge Ultrawide HUD v0.4",
+    "HUD of Time v1.3 - 12 Hour",
+    "Equipped Sword HUD - State Probe",
+    "Equipped Shield HUD - State Probe",
+    "(other installed third-party mods: not listed)"
+   ],
+   "result": "Both diagnostics loaded. Save load and pause/resume sampled Kokiri Sword and Deku Shield. Shield changed Deku → Hylian → Deku across two equipment menu visits. Diagnostics have no visual display.",
+   "source": "the Lichii log, modules at ~1.29s, first equipment at 48.093s, Hylian at 455.160s, Deku at 471.075s. FPS Unlock disabled in Add-Ons. Ultrawide superseded the Texture Pool x2 built-in."
+  }
+ ]
+}

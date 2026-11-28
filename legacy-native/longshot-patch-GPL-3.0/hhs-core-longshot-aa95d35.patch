@@ -1,0 +1,35 @@
+diff --git a/host/hos_wide_ui.c b/host/hos_wide_ui.c
+index 45c3b5d..e118293 100644
+--- a/host/hos_wide_ui.c
++++ b/host/hos_wide_ui.c
+@@ -61,6 +61,8 @@ static volatile int ui_on;
+    fit the screen's width */
+ volatile float hos_ui_qx, hos_ui_qy;
+ static volatile float ui_ex, ui_ey, ui_wx = 1.0f, ui_fit = 1.0f;
++/* (hhs) read-only: the canvas units the plan moves a side pane out (0 when the HUD stays 16:9), for host/hhs_rupee.c */
++float hos_wide_ui_side_shift(void) { return ui_ex; }
+ /* (the loading fade's pane that spans its canvas, drawn the whole picture: ui_fill_x wider (a wider screen, its layout in the
+    middle 16:9), ui_fill_y taller (a narrower one, its layout at the HUD's size). Longshot #82,
+    https://github.com/NotRexed/Hookshot/issues/2220: in the centred Ultrawide menus modes the fade covered the middle 16:9
+diff --git a/nx2/oot_patches.py b/nx2/oot_patches.py
+index 4e7bdbb..a7e504c 100644
+--- a/nx2/oot_patches.py
++++ b/nx2/oot_patches.py
+@@ -965,6 +965,8 @@ def patch_file(s, name, protect_hearts=False):
+     if solver != out:
+         lines.append("oot_patches: the solver steps rounded up above 60 fps in " + name)
+     out = solver
++    import hhs_patches   # (Hyrule HUD Suite's sites: nx2/hhs_patches.py)
++    out = hhs_patches.patch_file(out, name, protect_hearts, counts, lines)
+     return out, counts, lines
+ 
+ 
+@@ -990,6 +992,8 @@ def report(paths, counts, protect_hearts=False):
+     total = collections.Counter()
+     for c in counts:
+         total.update(c)
++    import hhs_patches   # (Hyrule HUD Suite: strict, its site found once or the lift stops)
++    hhs_patches.report(total, protect_hearts)
+     for what in done:
+         done[what] = total[what]
+     speed_hooks = total["speed hooks"]   # (SPEED_PLACES', in one file or several)
