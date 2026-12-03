@@ -34,9 +34,9 @@ DLLs land in `build\hsml\out\<mod>\<variant>\`. The site tables are regenerated 
 
 ## HSML edition (Linux)
 Requirements: PowerShell 7 (the build script is `pwsh`, not Windows PowerShell), gcc with libc headers, Python 3.10+ (`python3`),
-binutils (`objdump`), and the ICU library PowerShell needs (`libicu`). Debian/Ubuntu: `apt install gcc libc6-dev python3 binutils libicu70 curl`
-(the ICU package name carries the release number, e.g. `libicu74` on Ubuntu 24.04); Fedora: `dnf install gcc glibc-devel python3 binutils libicu curl`.
-PowerShell 7 itself needs no root: this fetches Microsoft's prebuilt 7.7.0 tarball into your home folder and checks its SHA-256
+binutils (`objdump`), and the ICU library PowerShell needs (`libicu`). Debian/Ubuntu (Ubuntu 22.04 shown): `sudo apt install gcc libc6-dev python3 binutils libicu70 curl`
+(the ICU package name carries the release number, e.g. `libicu74` on Ubuntu 24.04); Fedora: `sudo dnf install gcc glibc-devel python3 binutils libicu curl`.
+Installing PowerShell 7 itself needs no root (only the `apt`/`dnf` packages above do): this fetches Microsoft's prebuilt 7.7.0 tarball into your home folder and checks its SHA-256
 (the same file and checksum CI uses; distro packages of PowerShell 7 work too, see Microsoft's install guide for `powershell`).
 ```
 curl -fsSL -o /tmp/pwsh.tar.gz https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/powershell-7.7.0-linux-x64.tar.gz

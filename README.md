@@ -21,7 +21,8 @@ A clock with the game's own time of day, a sun or moon for day and night, on a p
 | Lichii (Switch 2 emulator, build 177) | AArch64 `subsdk` module + IPS32 patch (`lichii/`) | existing release; reduced maintenance |
 | Longshot (PC recompilation) via the HSML loader | Windows DLL loaded by HSML (`hsml/`) | existing release; reduced maintenance |
 | Hookshot | same HSML DLL (played during development) | no |
-| Triforce, ReLink, other ports | community ports welcome — see `docs/PORTING.md` | no |
+| Triforce (Linux) via HSML's native Linux loader | native `.so` loaded by HSML (`hsml/`, built by CI; see `BUILDING.md`) | version 1.5, not yet published |
+| ReLink, other ports | community ports welcome — see `docs/PORTING.md` | no |
 
 ## Repository layout
 ```
@@ -44,7 +45,7 @@ Credit: please mention "Based on … by PixelSage" and link the GameBanana page 
 |---|---|---|
 | Python | 3.13 (3.10+ works) | `pip install keystone-engine==0.9.2 unicorn zstandard Pillow` (`lichii/requirements.txt`) |
 | llvm-mingw (clang + LLD) | 23.1.5 (the one Longshot 3.0.0's launcher installs) | other versions build working but not byte-identical binaries |
-| Windows PowerShell | 5.1 | HSML build scripts |
+| Windows PowerShell 5.1, or PowerShell 7 (Windows/Linux; required on Linux) | 5.1 / 7 | HSML build scripts |
 | HSML | 1.3.0 / 2.0.0 | only to *run* the HSML edition (https://gamebanana.com/mods/741559) |
 
 **Game-derived inputs you must provide yourself (never included, never commit them):** from your own legally obtained dump of
