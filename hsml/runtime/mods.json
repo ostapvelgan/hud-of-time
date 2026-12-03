@@ -6,6 +6,7 @@
             "name": "HUD of Time",
             "version": "1.4",
             "dll": "HudOfTime.dll",
+            "so": "HudOfTime.so",
             "sources": [
                 "src:core/longshot/host/hhs_core.c",
                 "src:core/longshot/host/hhs_notify.c",

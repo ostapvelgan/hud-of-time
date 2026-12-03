@@ -6,7 +6,12 @@
    hhs_time.c then keeps HUD of Time off and says so, as the native build does without its data. */
 #include "hhs_rt.h"
 #include "../../third_party/zstd/lib/zstd.h"
+#ifdef _WIN32
 #include <bcrypt.h>
+#else
+#define _fseeki64 fseeko   /* (Linux: 64-bit off_t) */
+#define _ftelli64 ftello
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -94,12 +99,16 @@ static int find_plate(const char *name, const unsigned char *p, size_t n, void *
     return 1;
 }
 
+#ifdef _WIN32
 static int sha256_hex(const unsigned char *p, size_t n, char out[65]) {
     unsigned char h[32];
     if (BCryptHash(BCRYPT_SHA256_ALG_HANDLE, NULL, 0, (PUCHAR)p, (ULONG)n, h, 32)) return 0;
     for (int i = 0; i < 32; i++) sprintf(out + 2 * i, "%02x", h[i]);
     return 1;
 }
+#else
+static int sha256_hex(const unsigned char *p, size_t n, char out[65]) { return hhs_sha256_hex(p, n, out); }   /* (sha256_linux.c) */
+#endif
 
 static uint64_t rd64(const unsigned char *s, size_t n, size_t at, int *ok) {
     uint64_t v = 0;
@@ -175,12 +184,20 @@ int hhs_time_rt_prepare(void) {
     char path[MAX_PATH * 2];
     const char *why = NULL;
     Dicts ds = {0};
+#ifdef _WIN32
     snprintf(path, sizeof path, "%s\\romfs\\Pack\\ZsDic.pack.zs", hhs_rt_game_dir());
+#else
+    snprintf(path, sizeof path, "%s/romfs/Pack/ZsDic.pack.zs", hhs_rt_game_dir());
+#endif
     Buf zdic = read_file(path), dic = {0, 0}, raw = {0, 0}, arc = {0, 0};
     if (!zdic.p) why = "romfs\\Pack\\ZsDic.pack.zs is missing";
     else if (!(dic = unzstd(zdic, NULL)).p || (sarc_each(dic, add_dict, &ds), !ds.n)) why = "the game's zstd dictionaries could not be read";
     if (!why) {
+#ifdef _WIN32
         snprintf(path, sizeof path, "%s\\romfs\\UI\\Layout2Archive\\Common.Product.100.Nin_Ounce_NVN2.blarc.zs", hhs_rt_game_dir());
+#else
+        snprintf(path, sizeof path, "%s/romfs/UI/Layout2Archive/Common.Product.100.Nin_Ounce_NVN2.blarc.zs", hhs_rt_game_dir());
+#endif
         raw = read_file(path);
         if (!raw.p) why = "romfs\\UI\\Layout2Archive\\Common.Product.100.Nin_Ounce_NVN2.blarc.zs is missing";
     }
