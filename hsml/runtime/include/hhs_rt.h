@@ -24,7 +24,7 @@ typedef struct HhsRtHook {
 
 typedef struct HhsRtMod {
     const char *name;            /* "HUD of Time" */
-    const char *version;         /* "1.4" */
+    const char *version;         /* "1.5" */
     const char *variant;         /* "12 Hour" */
     const HhsRtHook *hooks;
     int nhooks;

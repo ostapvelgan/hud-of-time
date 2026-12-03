@@ -21,6 +21,8 @@ Older files (archived on the page, MD5 from GameBanana):
 | v1.4c | 12 Hour (Longshot) | `hud_of_time_v14_-_12_hour_longshot_.zip` | `272b9304e779f8e0a3ee4fafc6249d31` |
 | v1.4d | 24 Hour (Longshot) | `hud_of_time_v14_-_24_hour_longshot_.zip` | `77947ebca6682d75a4c282d17e569953` |
 
+Version 1.5 (not yet published): adds a native Linux `.so` beside the Windows DLL in each HSML package, built and packaged by CI (`.github/workflows/build.yml`); the table above lists the files once they are on GameBanana.
+
 Source correspondence and reproducibility: see `docs/SOURCE_STATUS.md`.
 
 ## GitHub preservation releases

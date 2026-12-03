@@ -2,6 +2,7 @@
 
 - **PixelSage** — design, testing, releases.
 - Development assistance: Claude (Anthropic) — listed as contributor on GameBanana; Codex (OpenAI) — original clock module (Hyrule Timekeeper).
+- **ostapvelgan** — Linux port (native `.so` build, CI)
 
 ## Third-party components and references
 - **HSML** runtime mod loader by **Clausioporosis** (copyright notice "Copyright (c) 2026 ClaudioSchmidt"), MIT —

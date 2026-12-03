@@ -15,3 +15,11 @@ folder that holds `bin\` and `longshot.exe`. 3. Extract this mod's ZIP and copy 
 (→ `mods\HUD of Time\hsml\*.dll`). 4. Start the game; `hsml.log` lists the mod as loaded.
 
 **Uninstall:** delete `mods\HUD of Time\` (or rename it to start with `_`). Do **not** remove HSML to uninstall one mod.
+
+## Linux (Triforce, HSML)
+1. Close the game. 2. Install HSML's native Linux loader once, following its own instructions (https://github.com/ClaudioSchmidt/hsml)
+so that the game loads the `hsml/` folder next to it. 3. Extract this mod's ZIP and copy its `HUD of Time` folder into the game's
+`mods/` folder (→ `mods/HUD of Time/hsml/HudOfTime.so`). The same ZIP also holds the Windows DLL; the loader picks the `.so`.
+4. Start the game; `hsml.log` lists the mod as loaded.
+
+**Uninstall:** delete `mods/HUD of Time/` (or rename it to start with `_`). Do **not** remove HSML to uninstall one mod.
