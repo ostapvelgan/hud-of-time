@@ -45,8 +45,8 @@ Credit: please mention "Based on … by PixelSage" and link the GameBanana page 
 |---|---|---|
 | Python | 3.13 (3.10+ works) | `pip install keystone-engine==0.9.2 unicorn zstandard Pillow` (`lichii/requirements.txt`) |
 | llvm-mingw (clang + LLD) | 23.1.5 (the one Longshot 3.0.0's launcher installs) | other versions build working but not byte-identical binaries |
-| Windows PowerShell 5.1, or PowerShell 7 (Windows/Linux; required on Linux) | 5.1 / 7 | HSML build scripts |
-| HSML | 1.3.0 / 2.0.0 | only to *run* the HSML edition (https://gamebanana.com/mods/741559) |
+| Windows PowerShell or PowerShell 7 | 5.1 / 7 (7 required on Linux) | HSML build scripts |
+| HSML | 1.3.0 / 2.0.0 (Windows); 2.1+ (Linux) | only to *run* the HSML edition (https://gamebanana.com/mods/741559) |
 
 **Game-derived inputs you must provide yourself (never included, never commit them):** from your own legally obtained dump of
 *The Legend of Zelda: Ocarina of Time* (Switch 2, title 0400486024DEC000, update v131072, main Build ID E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348):
