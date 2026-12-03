@@ -1,7 +1,7 @@
 # Builds the Hyrule HUD Suite runtime (HSML) mod DLLs from mods.json: for each mod and variant, the site table
 # (tools/gen_sites.py), then one DLL with clang from llvm-mingw (the compiler the recompilations' own builders ship).
 # Output: out\<mod id>\<variant id>\<dll>. Development tool (needs Python for the generator); users get the DLLs.
-param([string]$LlvmMingw = '', [string[]]$Only = @(), [string[]]$OnlyVariant = @(), [switch]$Diag, [string]$Config = '', [string]$OutRoot = '', [ValidateSet('', 'windows', 'linux')][string]$Target = '', [switch]$Release)   # -Config: another workspace's mods.json (cfg: paths are relative to it), its output under -OutRoot   # -Diag: out-diag\, with rt_diag.c (never released)   # -Target: windows (the .dll, default on Windows) or linux (the .so, default on Linux, gcc); on Linux/macOS hosts the DLL is cross-built with llvm-mingw   # -Release: reserved for the glibc check (does nothing yet)
+param([string]$LlvmMingw = '', [string[]]$Only = @(), [string[]]$OnlyVariant = @(), [switch]$Diag, [string]$Config = '', [string]$OutRoot = '', [ValidateSet('', 'windows', 'linux')][string]$Target = '', [switch]$Release)   # -Config: another workspace's mods.json (cfg: paths are relative to it), its output under -OutRoot   # -Diag: out-diag\, with rt_diag.c (never released)   # -Target: windows (the .dll, default on Windows) or linux (the .so, default on Linux, gcc); on Linux/macOS hosts the DLL is cross-built with llvm-mingw   # -Release: a .so needing glibc newer than 2.35 fails the build (a warning otherwise; no effect on the Windows DLL)
 $ErrorActionPreference = 'Stop'
 $onWin = ($PSVersionTable.PSEdition -eq 'Desktop') -or [bool]$IsWindows   # Windows PowerShell 5.1 has no $IsWindows
 function Wp([string]$s) { if ($onWin) { $s } else { $s.Replace('\', '/') } }   # the script's Windows-style path literals, as written on Windows, with / elsewhere
@@ -25,6 +25,7 @@ if (-not $LlvmMingw -and $onWin -and $env:LOCALAPPDATA) {
 if ($Target -eq 'linux') {
     $cc = 'gcc'
     if (-not (Get-Command $cc -ErrorAction SilentlyContinue)) { throw "gcc not found: install it (Debian/Ubuntu: apt install gcc; Fedora: dnf install gcc)" }
+    if (-not (Get-Command objdump -ErrorAction SilentlyContinue)) { throw "objdump not found: install binutils (Debian/Ubuntu: apt install binutils; Fedora: dnf install binutils)" }
     $py = if ($env:HHS_PYTHON) { $env:HHS_PYTHON } else { 'python3' }
     if (-not (Get-Command $py -ErrorAction SilentlyContinue)) { throw "python not found ($py): install Python 3.10+ (python3) or set HHS_PYTHON to an interpreter" }
 } elseif ($onWin) {
@@ -84,6 +85,10 @@ foreach ($m in $cfg.mods) {
         }
         & $cc @argv
         if ($LASTEXITCODE) { throw "compile failed for $($m.id)/$($v.id)" }
+        if ($Target -eq 'linux') {
+            & (Join-Path $rt (Wp 'tools\check_glibc.ps1')) -So $dll -Label ("{0} ({1})" -f $m.so, $v.id) -Limit '2.35' -Release:$Release
+            if ($LASTEXITCODE) { throw "glibc check failed for $($m.id)/$($v.id)" }
+        }
         $hash = (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash.ToLowerInvariant()
         $results += [pscustomobject]@{ mod = $m.id; variant = $v.id; dll = $dll; bytes = (Get-Item -LiteralPath $dll).Length; sha256 = $hash }
     }
