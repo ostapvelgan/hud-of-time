@@ -106,6 +106,13 @@
                                                                               "level":  "gameplay",
                                                                               "date":  "2026-11-22",
                                                                               "note":  "User play test on a stock exe (migrated from native with the Manager) with HSML 1.3.0, all six Hyrule HUD Suite HSML mods installed together; same DLL as on Hookshot."
+                                                                          },
+                                                                          {
+                                                                              "platform":  "triforce",
+                                                                              "version":  "v0.9.1",
+                                                                              "level":  "gameplay",
+                                                                              "date":  "2026-12-03",
+                                                                              "note":  "User play test of the Linux .so on Triforce v0.9.1 built from source, with HSML 2.1.3\u0027s native Linux loader: clock, sun or moon icon and plate shown and running. Beside suite mods still loaded as Windows DLLs the rupee counter drew behind the clock instead of stacking (a loader limitation, to be fixed in HSML)."
                                                                           }
                                                                       ]
                                                      }
@@ -118,7 +125,7 @@
                                           "verified":  [
 
                                                        ],
-                                          "notes":  "Hooks and the clock plate data checked offline against Hookshot 3.0.2 and Longshot 3.0.0 executables and game files. Triforce: offered untested (the suite has not played it there; community testing welcome). Every hook is still checked first."
+                                          "notes":  "Hooks and the clock plate data checked offline against Hookshot 3.0.2 and Longshot 3.0.0 executables and game files. Triforce: the Linux .so was play-tested (24 Hour) on Triforce v0.9.1 and the 12 Hour one checked offline only; it needs HSML 2.1 or newer\u0027s native Linux loader. The Windows DLL on Triforce is untested. Until it\u0027s fixed in HSML, the suite\u0027s HUD stacking does not work between a .so mod and a suite mod still loaded as a DLL (the rupee counter draws behind the clock). Every hook is still checked first."
                                       },
                     "icon":  "clock",
                     "category":  "HUD"

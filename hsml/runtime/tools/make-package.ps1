@@ -168,7 +168,7 @@ try {
             $isSo = ($b -eq $cfg.so)
             $builds += [ordered]@{ id = $(if ($isSo) { 'x64-linux' } else { 'x64' })
                                    platforms = @(if ($isSo) { 'triforce' } else { $m.runtime.platforms })
-                                   platforms_untested = @(if ($isSo) { 'triforce' } else { $m.runtime.platforms_untested | Where-Object { $_ } })
+                                   platforms_untested = @(if ($isSo) { if (@($v.verified | Where-Object { $_ -and $_.platform -eq 'triforce' }).Count) { } else { 'triforce' } } else { $m.runtime.platforms_untested | Where-Object { $_ } })
                                    files = @(@([ordered]@{ from = $rel; to = $rel; sha256 = (Sha (Join-Path $dir $rel)) }) + $romfs)
                                    requires = $requires }
         }

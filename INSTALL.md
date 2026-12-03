@@ -22,5 +22,7 @@ extract its Linux zip into the port's folder, the one holding `bin/`. 3. Extract
 `mods/` folder (→ `mods/HUD of Time/hsml/HudOfTime.so`). The same ZIP also holds the Windows DLL; the loader picks the `.so`.
 4. Start the game the way HSML's Linux steps say: `sh hsml/hsml-start.sh` (HSML is injected by `LD_PRELOAD` through that script;
 the game does not load it by itself). `hsml.log` in the game folder lists the mod as loaded.
+Until it's fixed in HSML, the suite's HUD stacking does not work between a `.so` mod and a suite mod still loaded as a DLL (for example the
+rupee counter draws behind the clock): install the suite's mods as `.so` builds together where they exist.
 
 **Uninstall:** delete `mods/HUD of Time/` (or rename it to start with `_`). Do **not** remove HSML to uninstall one mod.
