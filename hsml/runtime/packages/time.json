@@ -13,13 +13,13 @@
                             "name":  "Zstandard decompressor 1.5.7 (Meta Platforms)",
                             "license":  "BSD-3-Clause",
                             "notice_file":  "rt:third_party/zstd/LICENSE",
-                            "notice":  "Compiled into the DLL, unmodified. zstd is dual-licensed BSD or GPLv2 and is used here under BSD-3-Clause; its license follows."
+                            "notice":  "Compiled into the DLL and the Linux .so, unmodified. zstd is dual-licensed BSD or GPLv2 and is used here under BSD-3-Clause; its license follows."
                         },
                         {
                             "name":  "hsml.h, the HSML API header (Clausioporosis)",
                             "license":  "MIT",
                             "notice_file":  "rt:third_party/hsml/LICENSE",
-                            "notice":  "Used unmodified (from HSML 1.2.0\u0027s source) to build the DLL. HSML is a separate program by Clausioporosis (https://gamebanana.com/mods/741559): it is not part of this package and this package is not part of HSML. Install HSML from its own release; the Hyrule HUD Suite Manager can do that for you. HSML\u0027s license follows."
+                            "notice":  "Used unmodified (from HSML 1.2.0\u0027s source) to build the DLL and the Linux .so. HSML is a separate program by Clausioporosis (https://gamebanana.com/mods/741559): it is not part of this package and this package is not part of HSML. Install HSML from its own release; the Hyrule HUD Suite Manager can do that for you. HSML\u0027s license follows."
                         }
                     ],
     "package":  {
