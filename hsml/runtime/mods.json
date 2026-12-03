@@ -4,7 +4,7 @@
         {
             "id": "time",
             "name": "HUD of Time",
-            "version": "1.4",
+            "version": "1.5",
             "dll": "HudOfTime.dll",
             "so": "HudOfTime.so",
             "sources": [

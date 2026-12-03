@@ -30,4 +30,4 @@ static const HhsRtHook hooks[] = {
     {0x80464e60ULL, HHS_RT_CALLEE, (void *)det_80464e60, &orig_80464e60, "ui-update"},
 };
 static const char *const host_symbols[] = {NULL};
-const HhsRtMod hhs_rt_mod = {"HUD of Time", "1.4", "24 Hour", hooks, 2, host_symbols, hhs_time_rt_prepare};
+const HhsRtMod hhs_rt_mod = {"HUD of Time", "1.5", "24 Hour", hooks, 2, host_symbols, hhs_time_rt_prepare};
