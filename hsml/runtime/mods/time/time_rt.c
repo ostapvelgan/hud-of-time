@@ -180,6 +180,11 @@ static unsigned char *plate_records(const unsigned char *src, size_t n, size_t *
     return blob;
 }
 
+#ifdef _WIN32
+#define RSEP "\\"   /* (the messages name the game's files with the platform's separator) */
+#else
+#define RSEP "/"
+#endif
 int hhs_time_rt_prepare(void) {
     char path[MAX_PATH * 2];
     const char *why = NULL;
@@ -190,7 +195,7 @@ int hhs_time_rt_prepare(void) {
     snprintf(path, sizeof path, "%s/romfs/Pack/ZsDic.pack.zs", hhs_rt_game_dir());
 #endif
     Buf zdic = read_file(path), dic = {0, 0}, raw = {0, 0}, arc = {0, 0};
-    if (!zdic.p) why = "romfs\\Pack\\ZsDic.pack.zs is missing";
+    if (!zdic.p) why = "romfs" RSEP "Pack" RSEP "ZsDic.pack.zs is missing";
     else if (!(dic = unzstd(zdic, NULL)).p || (sarc_each(dic, add_dict, &ds), !ds.n)) why = "the game's zstd dictionaries could not be read";
     if (!why) {
 #ifdef _WIN32
@@ -199,7 +204,7 @@ int hhs_time_rt_prepare(void) {
         snprintf(path, sizeof path, "%s/romfs/UI/Layout2Archive/Common.Product.100.Nin_Ounce_NVN2.blarc.zs", hhs_rt_game_dir());
 #endif
         raw = read_file(path);
-        if (!raw.p) why = "romfs\\UI\\Layout2Archive\\Common.Product.100.Nin_Ounce_NVN2.blarc.zs is missing";
+        if (!raw.p) why = "romfs" RSEP "UI" RSEP "Layout2Archive" RSEP "Common.Product.100.Nin_Ounce_NVN2.blarc.zs is missing";
     }
     if (!why) {
         const unsigned id = ZSTD_getDictID_fromFrame(raw.p, raw.n);

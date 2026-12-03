@@ -104,7 +104,7 @@ static uint64_t process_start(void) {
     if (f) fclose(f);
     buf[n] = 0;
     const char *p = strrchr(buf, ')');   /* (the command name may hold spaces: field 22 counts from after its ')') */
-    for (int field = 3; p && field < 22; field++) p = strchr(p + 1, ' ');
+    for (int field = 3; p && field < 23; field++) p = strchr(p + 1, ' ');
     return p ? strtoull(p + 1, NULL, 10) : 0;
 }
 static void sweep_shared(void) {

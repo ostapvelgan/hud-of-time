@@ -1,3 +1,4 @@
+#define _GNU_SOURCE
 /* Linux load test for the runtime .so (no game involved). One host exe per variant: it links that variant's generated
    site table (gen/time_<v>_sites.c), so the expected hook addresses come from the table the .so was built from, not a copy.
    It dlopens the built HudOfTime.so once per check (the runtime's state is static) and drives HsmlInit with a stand-in
@@ -17,6 +18,14 @@ static const char *const host_symbols[] = {NULL};
 const HhsRtMod hhs_rt_mod = {"Harness", "1", "x", hooks, 1, host_symbols, NULL};
 #else
 #include <dlfcn.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <stdlib.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #ifndef EXPECT_HOOKS
 #define EXPECT_HOOKS 2
@@ -54,6 +63,15 @@ static uint64_t HostSym(const char *n) {
 }
 static void *HookHost(const char *m, uint64_t h, void *d) { (void)m; (void)h; (void)d; return NULL; }
 
+/* shm_open seam: the host exe exports it (-rdynamic), so the .so's call lands here; it passes on to libc unless told to fail */
+static int fail_shm;
+int shm_open(const char *name, int oflag, mode_t mode) {
+    static int (*real)(const char *, int, mode_t);
+    if (!real) real = (int (*)(const char *, int, mode_t))dlsym(RTLD_NEXT, "shm_open");
+    if (fail_shm) { errno = EACCES; return -1; }
+    return real(name, oflag, mode);
+}
+
 typedef int (*InitFn)(const HsmlApi *, const char *);
 /* one fresh load: returns HsmlInit's result, or -1 when the .so does not load or has no HsmlInit */
 static int run_init(const char *so, uint32_t version, uint32_t size, const char *skip) {
@@ -83,7 +101,86 @@ static void sha256_checks(void) {
     sha_vec(big, sizeof big, "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0", "million-a");
 }
 
+/* ---- the shared block (open_shared / sweep_shared in hhs_rt.c): real segments in /dev/shm, all removed at exit ---- */
+#define SEG "HyruleHUDSuite-runtime-"
+typedef struct { int32_t magic, rupee; uint64_t start; } Seg;   /* hhs_rt.c's Shared on Linux */
+static char planted[8][128]; static int nplanted;
+static pid_t kids[4]; static int nkids;
+static void seg_path(char *out, size_t n, long pid) { snprintf(out, n, "/dev/shm/" SEG "%ld", pid); }
+static int seg_stat(long pid, struct stat *st) { char p[128]; seg_path(p, sizeof p, pid); return stat(p, st); }
+static void seg_unlink(long pid) { char p[128]; seg_path(p, sizeof p, pid); unlink(p); }
+static void seg_cleanup(void) {
+    for (int i = 0; i < nkids; i++) { kill(kids[i], SIGKILL); waitpid(kids[i], NULL, 0); }
+    nkids = 0;
+    seg_unlink(getpid());
+    for (int i = 0; i < nplanted; i++) unlink(planted[i]);
+    nplanted = 0;
+}
+static void seg_plant(long pid, const Seg *v) {   /* creates the segment as another process of the suite would */
+    char n[96], p[128];
+    snprintf(n, sizeof n, "/" SEG "%ld", pid); seg_path(p, sizeof p, pid);
+    if (nplanted < 8) snprintf(planted[nplanted++], sizeof planted[0], "%s", p);
+    int fd = shm_open(n, O_RDWR | O_CREAT, 0600);
+    if (fd >= 0) { if (ftruncate(fd, 4096) == 0) (void)!pwrite(fd, v, sizeof *v, 0); close(fd); }
+}
+static int seg_read(long pid, Seg *v) {
+    char p[128]; seg_path(p, sizeof p, pid);
+    int fd = open(p, O_RDONLY);
+    if (fd < 0) return 0;
+    const int ok = pread(fd, v, sizeof *v, 0) == (ssize_t)sizeof *v;
+    close(fd);
+    return ok;
+}
+static pid_t spawn(int stay) { pid_t k = fork(); if (k == 0) { if (stay) for (;;) pause(); _exit(0); } if (k > 0 && stay) kids[nkids++] = k; return k; }
+
+static void shm_checks(const char *so) {
+    const char *v = "shm";
+    struct stat st;
+    const long me = (long)getpid();
+    atexit(seg_cleanup);
+    seg_cleanup();
+    /* (a) the segment of this process: right name, mode 0600, 4096 bytes */
+    int r = run_init(so, HSML_VERSION, sizeof(HsmlApi), NULL);
+    int ok = r == 1 && seg_stat(me, &st) == 0;
+    char d[96] = ""; if (ok) snprintf(d, sizeof d, "mode %o, size %lld", (unsigned)(st.st_mode & 0777), (long long)st.st_size);
+    result(v, "init creates HyruleHUDSuite-runtime-<pid>, mode 0600, 4096 bytes", ok && (st.st_mode & 0777) == 0600 && st.st_size == 4096, d);
+    /* (b) the sweep removes the segment of a dead process */
+    pid_t dead = spawn(0); waitpid(dead, NULL, 0);
+    Seg z = {0x53484855, 0, 0};
+    seg_plant(dead, &z);
+    ok = seg_stat(dead, &st) == 0;
+    run_init(so, HSML_VERSION, sizeof(HsmlApi), NULL);
+    result(v, "sweep unlinks the segment of a dead pid", ok && seg_stat(dead, &st) != 0, "");
+    seg_unlink(dead);
+    /* (c) ... and leaves a live process's alone */
+    pid_t live = spawn(1);
+    seg_plant(live, &z);
+    run_init(so, HSML_VERSION, sizeof(HsmlApi), NULL);
+    result(v, "sweep leaves the segment of a live pid", seg_stat(live, &st) == 0, "");
+    seg_cleanup();
+    /* (d) an object of our own pid left by an earlier process (other start time) is reset; one with our start time is kept */
+    Seg old = {0x53484855, 1, 12345};
+    seg_unlink(me); seg_plant(me, &old);
+    r = run_init(so, HSML_VERSION, sizeof(HsmlApi), NULL);
+    Seg a = {0}; ok = seg_read(me, &a);
+    snprintf(d, sizeof d, "rupee_present %d, start %llu", (int)a.rupee, (unsigned long long)a.start);
+    result(v, "start guard resets a stale segment with our pid", r == 1 && ok && a.rupee == 0 && a.start != 12345 && a.start != 0, d);
+    Seg same = a; same.rupee = 1;
+    seg_unlink(me); seg_plant(me, &same);
+    run_init(so, HSML_VERSION, sizeof(HsmlApi), NULL);
+    Seg b = {0}; ok = seg_read(me, &b);
+    result(v, "start guard keeps a segment with our start time", ok && b.rupee == 1 && b.start == a.start, "");
+    /* (e) shm_open failing: the mod still starts (local data), and no segment appears */
+    seg_unlink(me);
+    fail_shm = 1;
+    r = run_init(so, HSML_VERSION, sizeof(HsmlApi), NULL);
+    fail_shm = 0;
+    result(v, "shm_open failing: init still succeeds, hooks set, no segment", r == 1 && hook_calls == EXPECT_HOOKS && seg_stat(me, &st) != 0, "");
+    seg_cleanup();
+}
+
 int main(int argc, char **argv) {
+    if (argc == 3 && !strcmp(argv[1], "--shm")) { shm_checks(argv[2]); return fails ? 1 : 0; }
     if (argc == 2 && !strcmp(argv[1], "--sha256")) { sha256_checks(); return fails ? 1 : 0; }
     if (argc == 3 && !strcmp(argv[1], "--callsite")) {
         const int r = run_init(argv[2], HSML_VERSION, sizeof(HsmlApi), NULL);

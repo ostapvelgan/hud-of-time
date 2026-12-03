@@ -14,7 +14,7 @@ function Run([string]$exe, [string[]]$a) {
 }
 try {
     if (-not (Get-Command gcc -ErrorAction SilentlyContinue)) { throw "gcc not found: install it (Debian/Ubuntu: apt install gcc)" }
-    $flags = @('-O1', '-std=gnu11', '-Wall', '-Wno-unused-function', '-DZSTD_DISABLE_ASM', '-DHHS_RUNTIME=1', '-I', (Join-Path $rt 'include'), '-I', (Join-Path $rt 'third_party')) + @($ExtraDefine | Where-Object { $_ })
+    $flags = @('-O1', '-std=gnu11', '-Wall', '-Wno-unused-function', '-DZSTD_DISABLE_ASM', '-DHHS_RUNTIME=1', '-rdynamic', '-I', (Join-Path $rt 'include'), '-I', (Join-Path $rt 'third_party')) + @($ExtraDefine | Where-Object { $_ })
     $lib = Join-Path $work 'lib'; New-Item -ItemType Directory -Path $lib | Out-Null
     $sha = Join-Path $rt 'sha256_linux.c'
     foreach ($v in $Variants.Split(',')) {
@@ -31,8 +31,9 @@ try {
     & gcc @flags (Join-Path $rt 'tests/load_test.c') (Join-Path $rt "gen/time_${first}_sites.c") $sha -o $exe -ldl
     if ($LASTEXITCODE) { throw "load test host build failed (misc)" }
     Run $exe @('--sha256')
+    Run $exe @('--shm', (Join-Path $rt "out/time/$first/HudOfTime.so"))
     $cs = Join-Path $lib 'callsite_mod.so'
-    & gcc @flags -fPIC -shared -DCALLSITE_MOD (Join-Path $rt 'tests/load_test.c') (Join-Path $rt 'hhs_rt.c') -o $cs
+    & gcc @flags -fPIC -shared -fvisibility=hidden -DCALLSITE_MOD (Join-Path $rt 'tests/load_test.c') (Join-Path $rt 'hhs_rt.c') -o $cs
     if ($LASTEXITCODE) { throw "call-site stand-in build failed" }
     Run $exe @('--callsite', $cs)
 } finally {
